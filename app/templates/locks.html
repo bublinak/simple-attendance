@@ -1,0 +1,461 @@
+{% extends "layout.html" %}
+
+{% block page_title %}<span data-i18n="nav.locks">Approvals</span>{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <!-- Tabs for filtering -->
+        <ul class="nav nav-tabs mb-3" id="submissionTabs">
+            <li class="nav-item">
+                <a class="nav-link active" href="#" data-status="submitted" onclick="filterSubmissions('submitted', this)">
+                    <i class="bi bi-hourglass-split me-1"></i><span data-i18n="locks.pending_submissions">Pending</span>
+                    <span class="badge bg-warning ms-1" id="pending-count">0</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="#" data-status="approved" onclick="filterSubmissions('approved', this)">
+                    <i class="bi bi-check-circle me-1"></i><span data-i18n="locks.approved_submissions">Approved</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="#" data-status="" onclick="filterSubmissions('', this)">
+                    <i class="bi bi-list me-1"></i><span data-i18n="locks.all_submissions">All</span>
+                </a>
+            </li>
+        </ul>
+
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-clipboard-check me-2"></i><span data-i18n="locks.attendance_locks">Attendance Approvals</span>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th data-i18n="locks.employee">Employee</th>
+                                <th data-i18n="locks.month">Month</th>
+                                <th data-i18n="locks.total_hours">Total Hours</th>
+                                <th data-i18n="locks.records_count">Records</th>
+                                <th data-i18n="locks.status">Status</th>
+                                <th data-i18n="locks.submitted_at">Submitted</th>
+                                <th data-i18n="common.actions">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="submissions-table">
+                            <tr><td colspan="7" class="text-center" data-i18n="common.loading">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-info-circle me-2"></i><span data-i18n="locks.about_locks">About Approvals</span>
+            </div>
+            <div class="card-body">
+                <p data-i18n="locks.about_desc1">Review employee attendance submissions before generating payslips.</p>
+                <p data-i18n="locks.about_desc2">You can edit records before approving if needed.</p>
+                <hr>
+                <h6 data-i18n="locks.status">Status</h6>
+                <ul class="list-unstyled mb-0">
+                    <li><span class="badge bg-secondary me-2">Draft</span> <small data-i18n="locks.status_draft">Open</small></li>
+                    <li class="mt-2"><span class="badge bg-warning me-2">Submitted</span> <small data-i18n="locks.status_submitted">Awaiting</small></li>
+                    <li class="mt-2"><span class="badge bg-success me-2">Approved</span> <small data-i18n="locks.status_approved">Done</small></li>
+                    <li class="mt-2"><span class="badge bg-danger me-2">Rejected</span> <small data-i18n="locks.status_rejected">Fix needed</small></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Review Modal -->
+<div class="modal fade" id="reviewModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-clipboard-check me-2"></i><span data-i18n="locks.review">Review Attendance</span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row mb-3">
+                    <div class="col-md-4">
+                        <h6 data-i18n="locks.employee">Employee</h6>
+                        <p id="review-employee" class="mb-0 fw-bold"></p>
+                    </div>
+                    <div class="col-md-4">
+                        <h6 data-i18n="locks.month">Month</h6>
+                        <p id="review-month" class="mb-0 fw-bold"></p>
+                    </div>
+                    <div class="col-md-4">
+                        <h6 data-i18n="locks.total_hours">Total Hours</h6>
+                        <p id="review-hours" class="mb-0 fw-bold"></p>
+                    </div>
+                </div>
+                
+                <h6 class="mt-4"><i class="bi bi-list-ul me-2"></i><span data-i18n="attendance.records">Records</span></h6>
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th data-i18n="common.date">Date</th>
+                                <th data-i18n="attendance.project">Project</th>
+                                <th data-i18n="attendance.type">Type</th>
+                                <th data-i18n="common.hours">Hours</th>
+                                <th data-i18n="common.description">Description</th>
+                                <th data-i18n="common.actions">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="review-records">
+                            <tr><td colspan="6" class="text-center" data-i18n="common.loading">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer" id="review-actions">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="common.close">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Record Modal -->
+<div class="modal fade" id="editRecordModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" data-i18n="attendance.edit_attendance">Edit Attendance</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="edit-record-form">
+                <div class="modal-body">
+                    <input type="hidden" id="edit-record-id">
+                    <input type="hidden" id="edit-submission-id">
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="common.hours">Hours</label>
+                        <input type="number" class="form-control" id="edit-hours" step="0.5" min="0.5" max="24" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="common.description">Description</label>
+                        <textarea class="form-control" id="edit-description" rows="3"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="common.cancel">Cancel</button>
+                    <button type="submit" class="btn btn-primary" data-i18n="common.save">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Reject Modal -->
+<div class="modal fade" id="rejectModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" data-i18n="locks.reject">Reject Submission</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="reject-form">
+                <div class="modal-body">
+                    <input type="hidden" id="reject-submission-id">
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="locks.reason">Reason (optional)</label>
+                        <textarea class="form-control" id="reject-reason" rows="3" placeholder="Why is this submission being rejected?"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="common.cancel">Cancel</button>
+                    <button type="submit" class="btn btn-danger" data-i18n="locks.reject">Reject</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block page_js %}
+<script>
+    let submissions = [];
+    let currentFilter = 'submitted';
+    let currentSubmission = null;
+    
+    const months = [
+        { en: 'January', cs: 'Leden' },
+        { en: 'February', cs: 'Únor' },
+        { en: 'March', cs: 'Březen' },
+        { en: 'April', cs: 'Duben' },
+        { en: 'May', cs: 'Květen' },
+        { en: 'June', cs: 'Červen' },
+        { en: 'July', cs: 'Červenec' },
+        { en: 'August', cs: 'Srpen' },
+        { en: 'September', cs: 'Září' },
+        { en: 'October', cs: 'Říjen' },
+        { en: 'November', cs: 'Listopad' },
+        { en: 'December', cs: 'Prosinec' }
+    ];
+    
+    function getMonthName(monthNum) {
+        const lang = appSettings?.language || 'en';
+        return months[monthNum - 1]?.[lang] || months[monthNum - 1]?.en || monthNum;
+    }
+    
+    async function loadSubmissions() {
+        await settingsLoadPromise;
+        applyTranslations();
+        
+        let url = '/attendance/submissions/';
+        if (currentFilter) {
+            url += `?status_filter=${currentFilter}`;
+        }
+        
+        const response = await apiCall(url);
+        if (response && response.ok) {
+            submissions = await response.json();
+            renderSubmissions();
+            updatePendingCount();
+        }
+    }
+    
+    function renderSubmissions() {
+        const tbody = document.getElementById('submissions-table');
+        
+        if (submissions.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted">${t('locks.no_submissions', 'No submissions found')}</td></tr>`;
+            return;
+        }
+        
+        const statusColors = {
+            draft: 'secondary',
+            submitted: 'warning',
+            approved: 'success',
+            rejected: 'danger'
+        };
+        
+        const statusLabels = {
+            draft: t('locks.status_draft', 'Draft'),
+            submitted: t('locks.status_submitted', 'Submitted'),
+            approved: t('locks.status_approved', 'Approved'),
+            rejected: t('locks.status_rejected', 'Rejected')
+        };
+        
+        const isAdmin = currentUser && currentUser.roles.some(r => r.role === 'admin');
+        
+        tbody.innerHTML = submissions.map(sub => `
+            <tr>
+                <td><strong>${sub.user_name}</strong></td>
+                <td>${getMonthName(sub.month)} ${sub.year}</td>
+                <td>${formatHours(sub.total_hours)}</td>
+                <td>${sub.records_count}</td>
+                <td><span class="badge bg-${statusColors[sub.status]}">${statusLabels[sub.status]}</span></td>
+                <td>${sub.submitted_at ? formatDate(sub.submitted_at) : '-'}</td>
+                <td>
+                    <button class="btn btn-sm btn-outline-primary me-1" onclick="reviewSubmission(${sub.id})">
+                        <i class="bi bi-eye"></i> ${t('locks.review', 'Review')}
+                    </button>
+                    ${sub.status === 'approved' && isAdmin ? `
+                        <button class="btn btn-sm btn-outline-warning" onclick="reopenSubmission(${sub.id})">
+                            <i class="bi bi-arrow-counterclockwise"></i>
+                        </button>
+                    ` : ''}
+                </td>
+            </tr>
+        `).join('');
+    }
+    
+    function updatePendingCount() {
+        apiCall('/attendance/submissions/?status_filter=submitted').then(async response => {
+            if (response && response.ok) {
+                const pending = await response.json();
+                document.getElementById('pending-count').textContent = pending.length;
+            }
+        });
+    }
+    
+    function filterSubmissions(status, element) {
+        currentFilter = status;
+        
+        document.querySelectorAll('#submissionTabs .nav-link').forEach(el => el.classList.remove('active'));
+        element.classList.add('active');
+        
+        loadSubmissions();
+    }
+    
+    async function reviewSubmission(submissionId) {
+        currentSubmission = submissions.find(s => s.id === submissionId);
+        if (!currentSubmission) return;
+        
+        document.getElementById('review-employee').textContent = currentSubmission.user_name;
+        document.getElementById('review-month').textContent = `${getMonthName(currentSubmission.month)} ${currentSubmission.year}`;
+        document.getElementById('review-hours').textContent = formatHours(currentSubmission.total_hours);
+        
+        const response = await apiCall(`/attendance/submissions/${submissionId}/records`);
+        if (response && response.ok) {
+            const records = await response.json();
+            const tbody = document.getElementById('review-records');
+            
+            if (records.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted">${t('attendance.no_records')}</td></tr>`;
+            } else {
+                tbody.innerHTML = records.map(record => {
+                    const isClockType = record.record_type === 'clock';
+                    const typeLabel = isClockType ? t('clock.type_clock', 'Clock') : t('clock.type_manual', 'Manual');
+                    const typeBadgeClass = isClockType ? 'bg-info' : 'bg-secondary';
+                    
+                    return `
+                        <tr>
+                            <td>${formatDate(record.date)}</td>
+                            <td>${record.project_name}</td>
+                            <td><span class="badge ${typeBadgeClass}">${typeLabel}</span></td>
+                            <td>${formatHours(record.hours || 0)}</td>
+                            <td>${record.description || '-'}</td>
+                            <td>
+                                ${currentSubmission.status === 'submitted' ? `
+                                    <button class="btn btn-sm btn-outline-secondary" onclick="editRecord(${record.id})">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                ` : ''}
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+        }
+        
+        const actions = document.getElementById('review-actions');
+        let actionsHtml = `<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">${t('common.close')}</button>`;
+        
+        if (currentSubmission.status === 'submitted') {
+            actionsHtml += `
+                <button class="btn btn-danger me-2" onclick="showRejectModal(${submissionId})">
+                    <i class="bi bi-x-circle me-1"></i>${t('locks.reject', 'Reject')}
+                </button>
+                <button class="btn btn-success" onclick="approveSubmission(${submissionId})">
+                    <i class="bi bi-check-circle me-1"></i>${t('locks.approve', 'Approve')}
+                </button>
+            `;
+        }
+        
+        if (currentSubmission.status === 'approved' && currentSubmission.payslip_id) {
+            actionsHtml += `
+                <a href="/gui/payslips" class="btn btn-info">
+                    <i class="bi bi-receipt me-1"></i>${t('nav.payslips', 'View Payslip')}
+                </a>
+            `;
+        }
+        
+        actions.innerHTML = actionsHtml;
+        
+        new bootstrap.Modal(document.getElementById('reviewModal')).show();
+    }
+    
+    function editRecord(recordId) {
+        apiCall(`/attendance/${recordId}`).then(async response => {
+            if (response && response.ok) {
+                const record = await response.json();
+                document.getElementById('edit-record-id').value = record.id;
+                document.getElementById('edit-submission-id').value = currentSubmission.id;
+                document.getElementById('edit-hours').value = record.hours;
+                document.getElementById('edit-description').value = record.description || '';
+                
+                new bootstrap.Modal(document.getElementById('editRecordModal')).show();
+            }
+        });
+    }
+    
+    document.getElementById('edit-record-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const recordId = document.getElementById('edit-record-id').value;
+        const submissionId = document.getElementById('edit-submission-id').value;
+        
+        const data = {
+            hours: parseFloat(document.getElementById('edit-hours').value),
+            description: document.getElementById('edit-description').value || null
+        };
+        
+        const response = await apiCall(`/attendance/${recordId}`, 'PUT', data);
+        
+        if (response && response.ok) {
+            bootstrap.Modal.getInstance(document.getElementById('editRecordModal')).hide();
+            showToast(t('attendance.updated'), 'success');
+            reviewSubmission(parseInt(submissionId));
+            loadSubmissions();
+        } else if (response) {
+            const error = await response.json();
+            showToast(error.detail || t('errors.failed_save'), 'danger');
+        }
+    });
+    
+    async function approveSubmission(submissionId) {
+        if (!confirm(t('locks.approve_confirm', "Approve this month's attendance? A payslip will be generated."))) {
+            return;
+        }
+        
+        const response = await apiCall(`/attendance/submissions/${submissionId}/approve`, 'POST');
+        
+        if (response && response.ok) {
+            bootstrap.Modal.getInstance(document.getElementById('reviewModal')).hide();
+            showToast(t('locks.approved', 'Attendance approved! Payslip generated.'), 'success');
+            loadSubmissions();
+        } else if (response) {
+            const error = await response.json();
+            showToast(error.detail || t('errors.failed_save'), 'danger');
+        }
+    }
+    
+    function showRejectModal(submissionId) {
+        document.getElementById('reject-submission-id').value = submissionId;
+        document.getElementById('reject-reason').value = '';
+        new bootstrap.Modal(document.getElementById('rejectModal')).show();
+    }
+    
+    document.getElementById('reject-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const submissionId = document.getElementById('reject-submission-id').value;
+        const reason = document.getElementById('reject-reason').value;
+        
+        let url = `/attendance/submissions/${submissionId}/reject`;
+        if (reason) {
+            url += `?reason=${encodeURIComponent(reason)}`;
+        }
+        
+        const response = await apiCall(url, 'POST');
+        
+        if (response && response.ok) {
+            bootstrap.Modal.getInstance(document.getElementById('rejectModal')).hide();
+            bootstrap.Modal.getInstance(document.getElementById('reviewModal')).hide();
+            showToast(t('locks.rejected', 'Submission rejected. Employee notified.'), 'success');
+            loadSubmissions();
+        } else if (response) {
+            const error = await response.json();
+            showToast(error.detail || t('errors.failed_save'), 'danger');
+        }
+    });
+    
+    async function reopenSubmission(submissionId) {
+        if (!confirm('Reopen this submission? This will unlock all records and delete the generated payslip.')) {
+            return;
+        }
+        
+        const response = await apiCall(`/attendance/submissions/${submissionId}/reopen`, 'POST');
+        
+        if (response && response.ok) {
+            showToast('Submission reopened successfully', 'success');
+            loadSubmissions();
+        } else if (response) {
+            const error = await response.json();
+            showToast(error.detail || t('errors.failed_save'), 'danger');
+        }
+    }
+    
+    setTimeout(loadSubmissions, 500);
+</script>
+{% endblock %}

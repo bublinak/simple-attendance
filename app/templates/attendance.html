@@ -1,0 +1,530 @@
+{% extends "layout.html" %}
+
+{% block page_title %}<span data-i18n="attendance.title">My Attendance</span>{% endblock %}
+
+{% block content %}
+<!-- Filters -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form class="row g-3" id="filter-form">
+            <div class="col-md-2">
+                <label class="form-label" data-i18n="attendance.project">Project</label>
+                <select class="form-select" id="filter-project">
+                    <option value="" data-i18n="attendance.all_projects">All Projects</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" data-i18n="common.year">Year</label>
+                <select class="form-select" id="filter-year"></select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" data-i18n="common.month">Month</label>
+                <select class="form-select" id="filter-month"></select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" data-i18n="clock.default_project">Default Project</label>
+                <select class="form-select" id="default-project">
+                    <option value="" data-i18n="clock.no_default_project">No default</option>
+                </select>
+            </div>
+            <div class="col-md-4 d-flex align-items-end justify-content-end">
+                <button type="submit" class="btn btn-primary me-2">
+                    <i class="bi bi-search me-1"></i><span data-i18n="common.filter">Filter</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Month Status Banner -->
+<div class="alert d-none mb-4" id="month-status-banner" role="alert">
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <i class="bi me-2" id="status-icon"></i>
+            <span id="status-text"></span>
+        </div>
+        <div id="status-actions"></div>
+    </div>
+</div>
+
+<!-- Attendance Records -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-calendar-check me-2"></i><span data-i18n="attendance.records">Attendance Records</span></span>
+        <button class="btn btn-primary btn-sm" id="log-hours-btn" data-bs-toggle="modal" data-bs-target="#attendanceModal" onclick="openCreateAttendance()">
+            <i class="bi bi-plus-circle me-1"></i><span data-i18n="attendance.log_hours">Log Hours</span>
+        </button>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th data-i18n="common.date">Date</th>
+                        <th data-i18n="attendance.project">Project</th>
+                        <th data-i18n="attendance.type">Type</th>
+                        <th data-i18n="clock.time_in">Time In</th>
+                        <th data-i18n="clock.time_out">Time Out</th>
+                        <th data-i18n="common.hours">Hours</th>
+                        <th data-i18n="common.description">Description</th>
+                        <th data-i18n="common.actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="attendance-table">
+                    <tr><td colspan="8" class="text-center" data-i18n="common.loading">Loading...</td></tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Summary -->
+        <div class="row mt-4">
+            <div class="col-md-4">
+                <div class="p-3 bg-light rounded text-center">
+                    <h4 id="summary-hours">0</h4>
+                    <p class="text-muted mb-0" data-i18n="attendance.total_hours">Total Hours</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Attendance Modal -->
+<div class="modal fade" id="attendanceModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="attendance-modal-title" data-i18n="attendance.log_hours">Log Hours</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="attendance-form">
+                <div class="modal-body">
+                    <input type="hidden" id="attendance-id">
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="attendance.project">Project</label>
+                        <select class="form-select" id="attendance-project" required>
+                            <option value="" data-i18n="attendance.select_project">Select a project...</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="common.date">Date</label>
+                        <input type="date" class="form-control" id="attendance-date" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="common.hours">Hours</label>
+                        <input type="number" class="form-control" id="attendance-hours" step="0.5" min="0.5" max="24" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="common.description">Description</label>
+                        <textarea class="form-control" id="attendance-description" rows="3"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="common.cancel">Cancel</button>
+                    <button type="submit" class="btn btn-primary" data-i18n="common.save">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block page_js %}
+<script>
+    let myProjects = [];
+    const months = [
+        { en: 'January', cs: 'Leden' },
+        { en: 'February', cs: 'Únor' },
+        { en: 'March', cs: 'Březen' },
+        { en: 'April', cs: 'Duben' },
+        { en: 'May', cs: 'Květen' },
+        { en: 'June', cs: 'Červen' },
+        { en: 'July', cs: 'Červenec' },
+        { en: 'August', cs: 'Srpen' },
+        { en: 'September', cs: 'Září' },
+        { en: 'October', cs: 'Říjen' },
+        { en: 'November', cs: 'Listopad' },
+        { en: 'December', cs: 'Prosinec' }
+    ];
+    
+    function initDateFilters() {
+        const today = new Date();
+        const currentYear = today.getFullYear();
+        const currentMonth = today.getMonth();
+        const lang = appSettings?.language || 'en';
+        
+        // Populate year dropdown (current year and 2 years back)
+        const yearSelect = document.getElementById('filter-year');
+        yearSelect.innerHTML = '';
+        for (let y = currentYear; y >= currentYear - 2; y--) {
+            const option = document.createElement('option');
+            option.value = y;
+            option.textContent = y;
+            if (y === currentYear) option.selected = true;
+            yearSelect.appendChild(option);
+        }
+        
+        // Populate month dropdown
+        const monthSelect = document.getElementById('filter-month');
+        monthSelect.innerHTML = '';
+        months.forEach((m, idx) => {
+            const option = document.createElement('option');
+            option.value = idx;
+            option.textContent = lang === 'cs' ? m.cs : m.en;
+            if (idx === currentMonth) option.selected = true;
+            monthSelect.appendChild(option);
+        });
+    }
+    
+    function getMonthDateRange() {
+        const year = parseInt(document.getElementById('filter-year').value);
+        const month = parseInt(document.getElementById('filter-month').value);
+        
+        const firstDay = new Date(year, month, 1);
+        const lastDay = new Date(year, month + 1, 0);
+        
+        return {
+            from: firstDay.toISOString().split('T')[0],
+            to: lastDay.toISOString().split('T')[0]
+        };
+    }
+    
+    async function loadMyProjects() {
+        const response = await apiCall('/projects/my/assignments');
+        if (response && response.ok) {
+            const assignments = await response.json();
+            myProjects = assignments.filter(a => a.is_active);
+            
+            // Populate project dropdowns
+            const filterSelect = document.getElementById('filter-project');
+            const attendanceSelect = document.getElementById('attendance-project');
+            const defaultSelect = document.getElementById('default-project');
+            
+            myProjects.forEach(a => {
+                const option1 = document.createElement('option');
+                option1.value = a.project_id;
+                option1.textContent = a.project_name;
+                filterSelect.appendChild(option1);
+                
+                const option2 = document.createElement('option');
+                option2.value = a.project_id;
+                option2.textContent = a.project_name;
+                attendanceSelect.appendChild(option2);
+                
+                const option3 = document.createElement('option');
+                option3.value = a.project_id;
+                option3.textContent = a.project_name;
+                if (currentUser && currentUser.default_project_id === a.project_id) {
+                    option3.selected = true;
+                }
+                defaultSelect.appendChild(option3);
+            });
+            
+            // Add change handler for default project
+            defaultSelect.addEventListener('change', async (e) => {
+                const projectId = e.target.value ? parseInt(e.target.value) : null;
+                await setDefaultProject(projectId);
+            });
+        }
+    }
+    
+    async function setDefaultProject(projectId) {
+        const url = projectId ? `/users/me/default-project?project_id=${projectId}` : '/users/me/default-project';
+        const response = await apiCall(url, 'PUT');
+        
+        if (response && response.ok) {
+            const updatedUser = await response.json();
+            currentUser.default_project_id = updatedUser.default_project_id;
+            localStorage.setItem('currentUser', JSON.stringify(currentUser));
+            showToast(t('profile.default_project_updated', 'Default project updated!'), 'success');
+            // Reload clock projects in layout to sync default
+            if (typeof loadProjectsForClock === 'function') {
+                await loadProjectsForClock();
+            }
+        } else if (response) {
+            const error = await response.json();
+            showToast(error.detail || t('errors.failed_save'), 'danger');
+        }
+    }
+    
+    async function loadAttendance() {
+        await settingsLoadPromise;
+        applyTranslations();
+        
+        const projectId = document.getElementById('filter-project').value;
+        const dateRange = getMonthDateRange();
+        
+        let url = `/attendance/my?limit=100&date_from=${dateRange.from}&date_to=${dateRange.to}`;
+        if (projectId) url += `&project_id=${projectId}`;
+        
+        const response = await apiCall(url);
+        if (response && response.ok) {
+            const records = await response.json();
+            const tbody = document.getElementById('attendance-table');
+            
+            if (records.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="text-center text-muted">${t('attendance.no_records')}</td></tr>`;
+                document.getElementById('summary-hours').textContent = '0';
+                return;
+            }
+            
+            let totalHours = 0;
+            tbody.innerHTML = records.map(record => {
+                const hours = record.hours || 0;
+                totalHours += hours;
+                const isClockType = record.record_type === 'clock';
+                const typeLabel = isClockType ? t('clock.type_clock', 'Clock') : t('clock.type_manual', 'Manual');
+                const typeBadgeClass = isClockType ? 'bg-info' : 'bg-secondary';
+                
+                // Format clock times
+                let clockInDisplay = '-';
+                let clockOutDisplay = '-';
+                if (isClockType) {
+                    if (record.clock_in) {
+                        clockInDisplay = formatTime(record.clock_in);
+                    }
+                    if (record.clock_out) {
+                        clockOutDisplay = formatTime(record.clock_out);
+                    } else if (record.clock_in) {
+                        clockOutDisplay = `<span class="badge bg-warning">${t('clock.in_progress', 'In Progress')}</span>`;
+                    }
+                }
+                
+                const hoursDisplay = record.clock_out || !isClockType ? formatHours(hours) : '-';
+                
+                return `
+                    <tr>
+                        <td>${formatDate(record.date)}</td>
+                        <td>${record.project_name}</td>
+                        <td><span class="badge ${typeBadgeClass}">${typeLabel}</span></td>
+                        <td>${clockInDisplay}</td>
+                        <td>${clockOutDisplay}</td>
+                        <td>${hoursDisplay}</td>
+                        <td>${record.description || '-'}</td>
+                        <td>
+                            ${!record.is_locked && record.record_type === 'manual' ? `
+                                <button class="btn btn-sm btn-outline-secondary me-1" onclick="openEditAttendance(${record.id})">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger" onclick="deleteAttendance(${record.id})">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            ` : record.is_locked ? `<span class="badge bg-secondary">${t('attendance.locked')}</span>` : ''}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            
+            document.getElementById('summary-hours').textContent = formatHours(totalHours);
+        }
+    }
+    
+    function formatTime(dateTimeStr) {
+        if (!dateTimeStr) return '-';
+        // Append 'Z' to indicate UTC time if not already present
+        if (!dateTimeStr.endsWith('Z')) {
+            dateTimeStr += 'Z';
+        }
+        const date = new Date(dateTimeStr);
+        if (isNaN(date.getTime())) return dateTimeStr;
+        return date.toLocaleTimeString(appSettings.language === 'cs' ? 'cs-CZ' : 'en-US', {
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    }
+    
+    function openCreateAttendance() {
+        document.getElementById('attendance-modal-title').textContent = t('attendance.log_hours');
+        document.getElementById('attendance-form').reset();
+        document.getElementById('attendance-id').value = '';
+        document.getElementById('attendance-date').valueAsDate = new Date();
+    }
+    
+    async function openEditAttendance(recordId) {
+        const response = await apiCall(`/attendance/${recordId}`);
+        if (response && response.ok) {
+            const record = await response.json();
+            document.getElementById('attendance-modal-title').textContent = t('attendance.edit_attendance');
+            document.getElementById('attendance-id').value = record.id;
+            document.getElementById('attendance-project').value = record.project_id;
+            document.getElementById('attendance-date').value = record.date;
+            document.getElementById('attendance-hours').value = record.hours;
+            document.getElementById('attendance-description').value = record.description || '';
+            new bootstrap.Modal(document.getElementById('attendanceModal')).show();
+        }
+    }
+    
+    document.getElementById('attendance-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const recordId = document.getElementById('attendance-id').value;
+        const data = {
+            project_id: parseInt(document.getElementById('attendance-project').value),
+            date: document.getElementById('attendance-date').value,
+            hours: parseFloat(document.getElementById('attendance-hours').value),
+            description: document.getElementById('attendance-description').value || null
+        };
+        
+        const url = recordId ? `/attendance/${recordId}` : '/attendance/';
+        const method = recordId ? 'PUT' : 'POST';
+        
+        // For PUT, only send hours and description
+        const putData = recordId ? {
+            hours: data.hours,
+            description: data.description
+        } : data;
+        
+        const response = await apiCall(url, method, putData);
+        
+        if (response && response.ok) {
+            bootstrap.Modal.getInstance(document.getElementById('attendanceModal')).hide();
+            showToast(recordId ? t('attendance.updated') : t('attendance.logged'), 'success');
+            loadAttendance();
+        } else if (response) {
+            const error = await response.json();
+            showToast(error.detail || t('errors.failed_save'), 'danger');
+        }
+    });
+    
+    async function deleteAttendance(recordId) {
+        if (!confirm(t('attendance.delete_confirm'))) return;
+        
+        const response = await apiCall(`/attendance/${recordId}`, 'DELETE');
+        
+        if (response && response.ok) {
+            showToast(t('attendance.deleted'), 'success');
+            loadAttendance();
+        } else if (response) {
+            const error = await response.json();
+            showToast(error.detail || t('errors.failed_delete'), 'danger');
+        }
+    }
+    
+    // Month submission status
+    let monthStatus = null;
+    
+    async function loadMonthStatus() {
+        const year = parseInt(document.getElementById('filter-year').value);
+        const month = parseInt(document.getElementById('filter-month').value) + 1; // 0-indexed to 1-indexed
+        
+        const response = await apiCall(`/attendance/submissions/my/status?year=${year}&month=${month}`);
+        if (response && response.ok) {
+            monthStatus = await response.json();
+            updateMonthStatusUI();
+        }
+    }
+    
+    function updateMonthStatusUI() {
+        const banner = document.getElementById('month-status-banner');
+        const statusIcon = document.getElementById('status-icon');
+        const statusText = document.getElementById('status-text');
+        const statusActions = document.getElementById('status-actions');
+        const logHoursBtn = document.getElementById('log-hours-btn');
+        
+        if (!monthStatus) {
+            banner.classList.add('d-none');
+            return;
+        }
+        
+        banner.classList.remove('d-none', 'alert-success', 'alert-warning', 'alert-info', 'alert-danger', 'alert-secondary');
+        
+        const statusConfig = {
+            'draft': {
+                alertClass: 'alert-secondary',
+                icon: 'bi-pencil-square',
+                text: t('submission.status_open', 'Open for editing'),
+                showSubmit: monthStatus.can_submit
+            },
+            'submitted': {
+                alertClass: 'alert-warning',
+                icon: 'bi-hourglass-split',
+                text: t('submission.status_submitted', 'Submitted, awaiting approval'),
+                showSubmit: false
+            },
+            'approved': {
+                alertClass: 'alert-success',
+                icon: 'bi-check-circle',
+                text: t('submission.status_approved', 'Approved'),
+                showSubmit: false
+            },
+            'rejected': {
+                alertClass: 'alert-danger',
+                icon: 'bi-x-circle',
+                text: t('submission.status_rejected', 'Rejected - please fix and resubmit') + 
+                      (monthStatus.rejection_reason ? `: ${monthStatus.rejection_reason}` : ''),
+                showSubmit: true
+            }
+        };
+        
+        const config = statusConfig[monthStatus.status] || statusConfig['draft'];
+        
+        banner.classList.add(config.alertClass);
+        statusIcon.className = `bi ${config.icon} me-2`;
+        statusText.textContent = config.text;
+        
+        // Update actions
+        if (config.showSubmit && monthStatus.records_count > 0) {
+            statusActions.innerHTML = `
+                <button class="btn btn-success btn-sm" onclick="submitMonth()">
+                    <i class="bi bi-send me-1"></i>${t('submission.submit_month', 'Submit Month')}
+                </button>
+            `;
+        } else {
+            statusActions.innerHTML = '';
+        }
+        
+        // Show/hide log hours button based on edit ability
+        if (monthStatus.can_edit) {
+            logHoursBtn.classList.remove('d-none');
+            logHoursBtn.disabled = false;
+        } else {
+            logHoursBtn.classList.add('d-none');
+        }
+    }
+    
+    async function submitMonth() {
+        if (!confirm(t('submission.submit_confirm', "Submit this month for approval? You won't be able to make changes after submission."))) {
+            return;
+        }
+        
+        const year = parseInt(document.getElementById('filter-year').value);
+        const month = parseInt(document.getElementById('filter-month').value) + 1;
+        
+        const response = await apiCall(`/attendance/submissions/my/submit?year=${year}&month=${month}`, 'POST');
+        
+        if (response && response.ok) {
+            showToast(t('submission.submitted', 'Month submitted for approval!'), 'success');
+            await loadMonthStatus();
+            await loadAttendance();
+        } else if (response) {
+            const error = await response.json();
+            showToast(error.detail || t('errors.failed_save'), 'danger');
+        }
+    }
+    
+    document.getElementById('filter-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        loadAttendance();
+        loadMonthStatus();
+    });
+    
+    // Auto-reload when year/month changes
+    document.getElementById('filter-year').addEventListener('change', () => {
+        loadAttendance();
+        loadMonthStatus();
+    });
+    document.getElementById('filter-month').addEventListener('change', () => {
+        loadAttendance();
+        loadMonthStatus();
+    });
+    
+    // Initialize
+    settingsLoadPromise.then(() => {
+        applyTranslations();
+        initDateFilters();
+        loadMyProjects().then(() => {
+            loadAttendance();
+            loadMonthStatus();
+        });
+    });
+</script>
+{% endblock %}

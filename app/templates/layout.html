@@ -1,0 +1,413 @@
+{% extends "base.html" %}
+
+{% block body %}
+<!-- Sidebar -->
+<nav class="sidebar" id="sidebar">
+    <div class="logo">
+        <i class="bi bi-clock-history me-2"></i>
+        Simple Attendance
+    </div>
+    <ul class="nav flex-column">
+        <li class="nav-item">
+            <a class="nav-link {% if active_page == 'dashboard' %}active{% endif %}" href="/gui/dashboard">
+                <i class="bi bi-speedometer2"></i><span data-i18n="nav.dashboard">Dashboard</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if active_page == 'attendance' %}active{% endif %}" href="/gui/attendance">
+                <i class="bi bi-calendar-check"></i><span data-i18n="nav.attendance">My Attendance</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if active_page == 'projects' %}active{% endif %}" href="/gui/projects">
+                <i class="bi bi-folder"></i><span data-i18n="nav.projects">Projects</span>
+            </a>
+        </li>
+        <li class="nav-item admin-only d-none">
+            <a class="nav-link {% if active_page == 'users' %}active{% endif %}" href="/gui/users">
+                <i class="bi bi-people"></i><span data-i18n="nav.users">Users</span>
+            </a>
+        </li>
+        <li class="nav-item employee-only d-none">
+            <a class="nav-link {% if active_page == 'my-payslips' %}active{% endif %}" href="/gui/my-payslips">
+                <i class="bi bi-wallet2"></i><span data-i18n="nav.my_payslips">My Payslips</span>
+            </a>
+        </li>
+        <li class="nav-item accountant-only d-none">
+            <a class="nav-link {% if active_page == 'payslips' %}active{% endif %}" href="/gui/payslips">
+                <i class="bi bi-receipt"></i><span data-i18n="nav.payslip_management">Payslip Management</span>
+            </a>
+        </li>
+        <li class="nav-item accountant-only d-none">
+            <a class="nav-link {% if active_page == 'approvals' %}active{% endif %}" href="/gui/approvals">
+                <i class="bi bi-clipboard-check"></i><span data-i18n="nav.locks">Approvals</span>
+            </a>
+        </li>
+        <li class="nav-item admin-only d-none">
+            <a class="nav-link {% if active_page == 'settings' %}active{% endif %}" href="/gui/settings">
+                <i class="bi bi-gear"></i><span data-i18n="nav.settings">Settings</span>
+            </a>
+        </li>
+    </ul>
+    <div class="mt-auto p-3" style="position: absolute; bottom: 0; width: 100%;">
+        <a class="nav-link text-danger" href="#" onclick="logout()">
+            <i class="bi bi-box-arrow-left"></i><span data-i18n="nav.logout">Logout</span>
+        </a>
+    </div>
+</nav>
+
+<!-- Main Content -->
+<div class="main-content" id="main-content">
+    <!-- Top Bar -->
+    <div class="top-bar">
+        <div>
+            <button class="btn btn-light d-md-none me-2" onclick="toggleSidebar()">
+                <i class="bi bi-list"></i>
+            </button>
+            <h4 class="d-inline mb-0" id="page-title">{% block page_title %}Dashboard{% endblock %}</h4>
+        </div>
+        <div class="d-flex align-items-center">
+            <!-- Clock In/Out Button -->
+            <div class="me-3 employee-only d-none" id="clock-widget">
+                <button class="btn btn-success" id="clock-in-btn" onclick="handleClockIn()" style="display: none;">
+                    <i class="bi bi-box-arrow-in-right me-1"></i><span data-i18n="clock.clock_in">Clock In</span>
+                </button>
+                <div id="clock-active-status" style="display: none;">
+                    <span class="badge bg-success me-2">
+                        <i class="bi bi-clock me-1"></i><span id="clock-elapsed-time">00:00:00</span>
+                    </span>
+                    <button class="btn btn-outline-danger btn-sm" onclick="clockOut()">
+                        <i class="bi bi-box-arrow-left me-1"></i><span data-i18n="clock.clock_out">Clock Out</span>
+                    </button>
+                </div>
+            </div>
+            <div class="dropdown user-dropdown">
+                <div class="d-flex align-items-center" data-bs-toggle="dropdown">
+                    <div class="me-3 text-end d-none d-md-block">
+                        <div class="fw-bold" id="user-name"></div>
+                        <small class="text-muted" id="user-roles"></small>
+                    </div>
+                    <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center" 
+                         style="width: 40px; height: 40px;" id="user-avatar">
+                        <i class="bi bi-person"></i>
+                    </div>
+                </div>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li><a class="dropdown-item" href="/gui/profile"><i class="bi bi-person me-2"></i><span data-i18n="nav.profile">Profile</span></a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><a class="dropdown-item text-danger" href="#" onclick="logout()"><i class="bi bi-box-arrow-left me-2"></i><span data-i18n="nav.logout">Logout</span></a></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Page Content -->
+    <div id="toast-container" class="toast-container position-fixed bottom-0 end-0 p-3"></div>
+    {% block content %}{% endblock %}
+</div>
+
+<!-- Clock In Modal -->
+<div class="modal fade" id="clockInModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" data-i18n="clock.clock_in">Clock In</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label" data-i18n="attendance.project">Project</label>
+                    <select class="form-select" id="clock-project" required>
+                        <option value="" data-i18n="clock.select_project">Select a project to clock in</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" data-i18n="common.description">Description</label>
+                    <textarea class="form-control" id="clock-description" rows="2" placeholder="Optional work description"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="common.cancel">Cancel</button>
+                <button type="button" class="btn btn-success" onclick="clockIn()">
+                    <i class="bi bi-box-arrow-in-right me-1"></i><span data-i18n="clock.clock_in">Clock In</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let currentUser = null;
+    
+    // Check authentication
+    if (!isLoggedIn()) {
+        window.location.href = '/gui/login';
+    }
+    
+    // Apply cached user roles immediately (synchronous)
+    (function applyCachedUser() {
+        try {
+            const cached = localStorage.getItem('currentUser');
+            if (cached) {
+                const user = JSON.parse(cached);
+                currentUser = user;
+                document.getElementById('user-name').textContent = `${user.first_name} ${user.last_name}`;
+                document.getElementById('user-avatar').textContent = user.first_name[0].toUpperCase();
+                
+                const userRoles = user.roles.map(r => r.role);
+                if (userRoles.includes('admin')) {
+                    document.querySelectorAll('.admin-only').forEach(el => el.classList.remove('d-none'));
+                    document.querySelectorAll('.accountant-only').forEach(el => el.classList.remove('d-none'));
+                    document.querySelectorAll('.coinmaster-only').forEach(el => el.classList.remove('d-none'));
+                } else if (userRoles.includes('accountant')) {
+                    document.querySelectorAll('.accountant-only').forEach(el => el.classList.remove('d-none'));
+                }
+                if (userRoles.includes('coinmaster')) {
+                    document.querySelectorAll('.coinmaster-only').forEach(el => el.classList.remove('d-none'));
+                }
+                
+                // Show employee-only items for employees
+                if (user.is_employee) {
+                    document.querySelectorAll('.employee-only').forEach(el => el.classList.remove('d-none'));
+                }
+                
+                // Apply cached translations for roles
+                const roles = user.roles.map(r => translateRole(r.role)).join(', ');
+                document.getElementById('user-roles').textContent = roles;
+            }
+        } catch(e) {}
+        
+        // Apply cached translations immediately
+        applyTranslations();
+    })();
+    
+    // Load current user info in background (non-blocking)
+    async function loadCurrentUser() {
+        await loadSettings();
+        
+        const response = await apiCall('/auth/me');
+        if (response && response.ok) {
+            currentUser = await response.json();
+            localStorage.setItem('currentUser', JSON.stringify(currentUser));
+            
+            document.getElementById('user-name').textContent = `${currentUser.first_name} ${currentUser.last_name}`;
+            const roles = currentUser.roles.map(r => translateRole(r.role)).join(', ');
+            document.getElementById('user-roles').textContent = roles;
+            document.getElementById('user-avatar').textContent = currentUser.first_name[0].toUpperCase();
+            
+            // Show/hide menu items based on roles
+            const userRoles = currentUser.roles.map(r => r.role);
+            if (userRoles.includes('admin')) {
+                document.querySelectorAll('.admin-only').forEach(el => el.classList.remove('d-none'));
+                document.querySelectorAll('.accountant-only').forEach(el => el.classList.remove('d-none'));
+                document.querySelectorAll('.coinmaster-only').forEach(el => el.classList.remove('d-none'));
+            } else if (userRoles.includes('accountant')) {
+                document.querySelectorAll('.accountant-only').forEach(el => el.classList.remove('d-none'));
+            }
+            if (userRoles.includes('coinmaster')) {
+                document.querySelectorAll('.coinmaster-only').forEach(el => el.classList.remove('d-none'));
+            }
+            
+            // Show employee-only items for employees
+            if (currentUser.is_employee) {
+                document.querySelectorAll('.employee-only').forEach(el => el.classList.remove('d-none'));
+            }
+            
+            applyTranslations();
+        }
+    }
+    
+    function toggleSidebar() {
+        document.getElementById('sidebar').classList.toggle('show');
+    }
+    
+    function logout() {
+        removeToken();
+        window.location.href = '/gui/login';
+    }
+    
+    loadCurrentUser();
+    
+    // Clock in/out functionality
+    let clockStatus = null;
+    let clockTimer = null;
+    let myProjectsForClock = [];
+    
+    async function loadClockStatus() {
+        if (!currentUser || !currentUser.is_employee) return;
+        
+        // Load projects first
+        await loadProjectsForClock();
+        
+        const response = await apiCall('/attendance/clock/status');
+        if (response && response.ok) {
+            clockStatus = await response.json();
+            updateClockUI();
+        }
+    }
+    
+    async function loadProjectsForClock() {
+        const response = await apiCall('/projects/my/assignments');
+        if (response && response.ok) {
+            const assignments = await response.json();
+            myProjectsForClock = assignments.filter(a => a.is_active);
+            
+            const select = document.getElementById('clock-project');
+            if (select) {
+                select.innerHTML = `<option value="">${t('clock.select_project', 'Select a project to clock in')}</option>`;
+                myProjectsForClock.forEach(a => {
+                    const option = document.createElement('option');
+                    option.value = a.project_id;
+                    option.textContent = a.project_name;
+                    // Mark default project
+                    if (currentUser && currentUser.default_project_id === a.project_id) {
+                        option.selected = true;
+                    }
+                    select.appendChild(option);
+                });
+            }
+        }
+    }
+    
+    function updateClockUI() {
+        const clockInBtn = document.getElementById('clock-in-btn');
+        const clockActiveStatus = document.getElementById('clock-active-status');
+        
+        if (!clockInBtn || !clockActiveStatus) return;
+        
+        if (clockStatus && clockStatus.is_clocked_in && clockStatus.active_record) {
+            clockInBtn.style.display = 'none';
+            clockActiveStatus.style.display = 'inline-flex';
+            clockActiveStatus.classList.add('align-items-center');
+            // Append 'Z' to indicate UTC time if not already present
+            let clockInTime = clockStatus.active_record.clock_in;
+            if (!clockInTime.endsWith('Z')) {
+                clockInTime += 'Z';
+            }
+            startClockTimer(new Date(clockInTime));
+        } else {
+            clockInBtn.style.display = 'inline-block';
+            clockActiveStatus.style.display = 'none';
+            stopClockTimer();
+        }
+    }
+    
+    function startClockTimer(startTime) {
+        stopClockTimer();
+        
+        function updateElapsed() {
+            const now = new Date();
+            const elapsed = Math.floor((now - startTime) / 1000);
+            const hours = Math.floor(elapsed / 3600);
+            const minutes = Math.floor((elapsed % 3600) / 60);
+            const seconds = elapsed % 60;
+            document.getElementById('clock-elapsed-time').textContent = 
+                `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }
+        
+        updateElapsed();
+        clockTimer = setInterval(updateElapsed, 1000);
+    }
+    
+    function stopClockTimer() {
+        if (clockTimer) {
+            clearInterval(clockTimer);
+            clockTimer = null;
+        }
+    }
+    
+    async function handleClockIn() {
+        // If user has a default project, clock in directly without modal
+        if (currentUser && currentUser.default_project_id) {
+            // Verify the default project is still valid (user is assigned to it)
+            const isValid = myProjectsForClock.some(p => p.project_id === currentUser.default_project_id);
+            if (isValid) {
+                await quickClockIn(currentUser.default_project_id);
+                return;
+            }
+        }
+        // Otherwise show modal to select project
+        showClockInModal();
+    }
+    
+    function showClockInModal() {
+        document.getElementById('clock-description').value = '';
+        // Pre-select default project if set
+        if (currentUser && currentUser.default_project_id) {
+            document.getElementById('clock-project').value = currentUser.default_project_id;
+        }
+        new bootstrap.Modal(document.getElementById('clockInModal')).show();
+    }
+    
+    async function quickClockIn(projectId) {
+        const response = await apiCall('/attendance/clock/in', 'POST', {
+            project_id: projectId,
+            description: null
+        });
+        
+        if (response && response.ok) {
+            showToast(t('clock.clock_in_success', 'Clocked in successfully!'), 'success');
+            loadClockStatus();
+        } else if (response) {
+            const error = await response.json();
+            showToast(error.detail || t('errors.failed_save'), 'danger');
+        }
+    }
+    
+    async function clockIn() {
+        const projectId = document.getElementById('clock-project').value;
+        if (!projectId) {
+            showToast(t('clock.select_project'), 'warning');
+            return;
+        }
+        
+        const description = document.getElementById('clock-description').value || null;
+        
+        const response = await apiCall('/attendance/clock/in', 'POST', {
+            project_id: parseInt(projectId),
+            description: description
+        });
+        
+        if (response && response.ok) {
+            bootstrap.Modal.getInstance(document.getElementById('clockInModal')).hide();
+            showToast(t('clock.clock_in_success', 'Clocked in successfully!'), 'success');
+            loadClockStatus();
+        } else if (response) {
+            const error = await response.json();
+            showToast(error.detail || t('errors.failed_save'), 'danger');
+        }
+    }
+    
+    async function clockOut() {
+        if (!clockStatus || !clockStatus.active_record) return;
+        
+        // Clock out directly without prompting
+        const response = await apiCall('/attendance/clock/out', 'POST', {
+            record_id: clockStatus.active_record.id,
+            description: null
+        });
+        
+        if (response && response.ok) {
+            showToast(t('clock.clock_out_success', 'Clocked out successfully!'), 'success');
+            loadClockStatus();
+            // Reload the page data if we're on attendance page
+            if (typeof loadAttendance === 'function') {
+                loadAttendance();
+            }
+        } else if (response) {
+            const error = await response.json();
+            showToast(error.detail || t('errors.failed_save'), 'danger');
+        }
+    }
+    
+    // Load clock status after user is loaded
+    setTimeout(() => {
+        if (currentUser && currentUser.is_employee) {
+            loadClockStatus();
+        }
+    }, 500);
+</script>
+{% block page_js %}{% endblock %}
+{% endblock %}

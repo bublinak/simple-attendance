@@ -1,0 +1,256 @@
+{% extends "layout.html" %}
+
+{% block page_title %}<span data-i18n="nav.dashboard">Dashboard</span>{% endblock %}
+
+{% block content %}
+<!-- Stats Cards -->
+<div class="row" id="stats-row">
+    <div class="col-md-3">
+        <div class="stat-card primary">
+            <h3 id="stat-hours-today">0</h3>
+            <p data-i18n="dashboard.hours_today">Hours Today</p>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card success">
+            <h3 id="stat-hours-week">0</h3>
+            <p data-i18n="dashboard.hours_this_week">Hours This Week</p>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card warning">
+            <h3 id="stat-hours-month">0</h3>
+            <p data-i18n="dashboard.hours_this_month">Hours This Month</p>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card info">
+            <h3 id="stat-projects">0</h3>
+            <p data-i18n="dashboard.active_projects">Active Projects</p>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-lightning me-2"></i><span data-i18n="dashboard.quick_actions">Quick Actions</span></span>
+            </div>
+            <div class="card-body">
+                <button class="btn btn-primary me-2" data-bs-toggle="modal" data-bs-target="#logHoursModal">
+                    <i class="bi bi-plus-circle me-1"></i><span data-i18n="dashboard.log_hours">Log Hours</span>
+                </button>
+                <a href="/gui/attendance" class="btn btn-outline-secondary me-2">
+                    <i class="bi bi-calendar-check me-1"></i><span data-i18n="dashboard.view_attendance">View Attendance</span>
+                </a>
+                <a href="/gui/projects" class="btn btn-outline-secondary">
+                    <i class="bi bi-folder me-1"></i><span data-i18n="dashboard.my_projects">My Projects</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Attendance & Projects -->
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-clock-history me-2"></i><span data-i18n="dashboard.recent_attendance">Recent Attendance</span>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th data-i18n="common.date">Date</th>
+                                <th data-i18n="attendance.project">Project</th>
+                                <th data-i18n="common.hours">Hours</th>
+                                <th data-i18n="common.status">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recent-attendance">
+                            <tr><td colspan="4" class="text-center" data-i18n="common.loading">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-folder me-2"></i><span data-i18n="dashboard.my_projects">My Projects</span>
+            </div>
+            <div class="card-body">
+                <div id="my-projects">
+                    <p class="text-muted" data-i18n="common.loading">Loading...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Log Hours Modal -->
+<div class="modal fade" id="logHoursModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" data-i18n="dashboard.log_hours">Log Hours</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="log-hours-form">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="attendance.project">Project</label>
+                        <select class="form-select" id="log-project" required>
+                            <option value="" data-i18n="attendance.select_project">Select a project...</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="common.date">Date</label>
+                        <input type="date" class="form-control" id="log-date" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="common.hours">Hours</label>
+                        <input type="number" class="form-control" id="log-hours" step="0.5" min="0.5" max="24" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="common.description">Description</label>
+                        <textarea class="form-control" id="log-description" rows="3"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="common.cancel">Cancel</button>
+                    <button type="submit" class="btn btn-primary" data-i18n="dashboard.log_hours">Log Hours</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block page_js %}
+<script>
+    // Set default date to today
+    document.getElementById('log-date').valueAsDate = new Date();
+    
+    // Load dashboard data
+    async function loadDashboard() {
+        await settingsLoadPromise;
+        applyTranslations();
+        
+        // Load my attendance
+        const today = new Date().toISOString().split('T')[0];
+        const weekStart = new Date();
+        weekStart.setDate(weekStart.getDate() - weekStart.getDay());
+        const monthStart = new Date();
+        monthStart.setDate(1);
+        
+        // Get attendance records
+        const response = await apiCall('/attendance/my?limit=10');
+        if (response && response.ok) {
+            const records = await response.json();
+            
+            // Calculate stats
+            let hoursToday = 0;
+            let hoursWeek = 0;
+            let hoursMonth = 0;
+            
+            records.forEach(record => {
+                const recordDate = new Date(record.date);
+                const hours = record.hours || 0;
+                if (record.date === today) hoursToday += hours;
+                if (recordDate >= weekStart) hoursWeek += hours;
+                if (recordDate >= monthStart) hoursMonth += hours;
+            });
+            
+            document.getElementById('stat-hours-today').textContent = formatHours(hoursToday);
+            document.getElementById('stat-hours-week').textContent = formatHours(hoursWeek);
+            document.getElementById('stat-hours-month').textContent = formatHours(hoursMonth);
+            
+            // Show recent attendance
+            const tbody = document.getElementById('recent-attendance');
+            if (records.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="text-center text-muted">${t('dashboard.no_records')}</td></tr>`;
+            } else {
+                tbody.innerHTML = records.slice(0, 5).map(record => {
+                    const hours = record.hours || 0;
+                    const isInProgress = record.record_type === 'clock' && !record.clock_out;
+                    const statusBadge = record.is_locked 
+                        ? `<span class="badge bg-secondary">${t('attendance.locked')}</span>` 
+                        : isInProgress 
+                            ? `<span class="badge bg-warning">${t('clock.in_progress', 'In Progress')}</span>`
+                            : `<span class="badge bg-success">${t('common.active')}</span>`;
+                    return `
+                        <tr>
+                            <td>${formatDate(record.date)}</td>
+                            <td>${record.project_name}</td>
+                            <td>${isInProgress ? '-' : formatHours(hours)}</td>
+                            <td>${statusBadge}</td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+        }
+        
+        // Load my projects
+        const projectsResponse = await apiCall('/projects/my/assignments');
+        if (projectsResponse && projectsResponse.ok) {
+            const assignments = await projectsResponse.json();
+            document.getElementById('stat-projects').textContent = assignments.filter(a => a.is_active).length;
+            
+            const projectsDiv = document.getElementById('my-projects');
+            const projectSelect = document.getElementById('log-project');
+            
+            if (assignments.length === 0) {
+                projectsDiv.innerHTML = `<p class="text-muted">${t('dashboard.no_projects')}</p>`;
+            } else {
+                projectsDiv.innerHTML = assignments.filter(a => a.is_active).map(a => `
+                    <div class="d-flex justify-content-between align-items-center mb-2 p-2 bg-light rounded">
+                        <span><i class="bi bi-folder me-2"></i>${a.project_name}</span>
+                        <span class="badge bg-primary">${formatCurrency(a.hourly_rate)}${t('dashboard.per_hour')}</span>
+                    </div>
+                `).join('');
+                
+                // Populate project dropdown
+                assignments.filter(a => a.is_active).forEach(a => {
+                    const option = document.createElement('option');
+                    option.value = a.project_id;
+                    option.textContent = a.project_name;
+                    projectSelect.appendChild(option);
+                });
+            }
+        }
+    }
+    
+    // Handle log hours form
+    document.getElementById('log-hours-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const data = {
+            project_id: parseInt(document.getElementById('log-project').value),
+            date: document.getElementById('log-date').value,
+            hours: parseFloat(document.getElementById('log-hours').value),
+            description: document.getElementById('log-description').value || null
+        };
+        
+        const response = await apiCall('/attendance/', 'POST', data);
+        
+        if (response && response.ok) {
+            bootstrap.Modal.getInstance(document.getElementById('logHoursModal')).hide();
+            showToast(t('attendance.logged'), 'success');
+            loadDashboard();
+            document.getElementById('log-hours-form').reset();
+            document.getElementById('log-date').valueAsDate = new Date();
+        } else if (response) {
+            const error = await response.json();
+            showToast(error.detail || t('errors.failed_save'), 'danger');
+        }
+    });
+    
+    loadDashboard();
+</script>
+{% endblock %}

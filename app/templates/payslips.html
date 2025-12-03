@@ -1,0 +1,515 @@
+{% extends "layout.html" %}
+
+{% block page_title %}<span data-i18n="nav.payslip_management">Payslip Management</span>{% endblock %}
+
+{% block extra_css %}
+<style>
+    @media print {
+        body * {
+            visibility: hidden;
+        }
+        #payslip-print-area, #payslip-print-area * {
+            visibility: visible;
+        }
+        #payslip-print-area {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            padding: 20px;
+        }
+        .no-print {
+            display: none !important;
+        }
+        .modal-header, .modal-footer {
+            display: none !important;
+        }
+        .modal {
+            position: absolute;
+            left: 0;
+            top: 0;
+            margin: 0;
+            padding: 0;
+            overflow: visible !important;
+        }
+        .modal-dialog {
+            max-width: 100%;
+            margin: 0;
+        }
+        .modal-content {
+            border: none;
+            box-shadow: none;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Filters -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form class="row g-3" id="filter-form">
+            <div class="col-md-3">
+                <label class="form-label" data-i18n="payslips.employee">Employee</label>
+                <select class="form-select" id="filter-user">
+                    <option value="" data-i18n="payslips.all_employees">All Employees</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" data-i18n="common.status">Status</label>
+                <select class="form-select" id="filter-status">
+                    <option value="" data-i18n="payslips.all_statuses">All Statuses</option>
+                    <option value="draft" data-i18n="payslips.status_draft">Draft</option>
+                    <option value="pending" data-i18n="payslips.status_pending">Pending</option>
+                    <option value="approved" data-i18n="payslips.status_approved">Approved</option>
+                    <option value="paid" data-i18n="payslips.status_paid">Paid</option>
+                </select>
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary me-2">
+                    <i class="bi bi-search me-1"></i><span data-i18n="common.filter">Filter</span>
+                </button>
+                <button type="button" class="btn btn-outline-secondary" onclick="clearFilters()" data-i18n="common.clear">Clear</button>
+            </div>
+            <div class="col-md-3 d-flex align-items-end justify-content-end">
+                <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#createPayslipModal">
+                    <i class="bi bi-plus-circle me-1"></i><span data-i18n="payslips.new">Create Payslip</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Payslips -->
+<div class="card">
+    <div class="card-header">
+        <i class="bi bi-receipt me-2"></i><span data-i18n="nav.payslips">Payslips</span>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th data-i18n="payslips.employee">Employee</th>
+                        <th data-i18n="payslips.period">Period</th>
+                        <th data-i18n="payslips.total_hours">Total Hours</th>
+                        <th data-i18n="payslips.total_amount">Total Amount</th>
+                        <th data-i18n="common.status">Status</th>
+                        <th data-i18n="common.created">Created</th>
+                        <th data-i18n="common.actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="payslips-table">
+                    <tr><td colspan="7" class="text-center" data-i18n="common.loading">Loading...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Create Payslip Modal -->
+<div class="modal fade" id="createPayslipModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" data-i18n="payslips.new">Create Payslip</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="create-payslip-form">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="payslips.employee">Employee</label>
+                        <select class="form-select" id="payslip-user" required>
+                            <option value="" data-i18n="payslips.select_employee">Select employee...</option>
+                        </select>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label" data-i18n="payslips.period_start">Period Start</label>
+                                <input type="date" class="form-control" id="payslip-start" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label" data-i18n="payslips.period_end">Period End</label>
+                                <input type="date" class="form-control" id="payslip-end" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label"><span data-i18n="common.notes">Notes</span> <small class="text-muted" data-i18n="projects.optional">(optional)</small></label>
+                        <textarea class="form-control" id="payslip-notes" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="common.cancel">Cancel</button>
+                    <button type="submit" class="btn btn-primary" data-i18n="payslips.new">Create Payslip</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- View Payslip Modal -->
+<div class="modal fade" id="viewPayslipModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" data-i18n="payslips.details">Payslip Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="payslip-print-area">
+                    <p class="text-muted" data-i18n="common.loading">Loading...</p>
+                </div>
+            </div>
+            <div class="modal-footer" id="payslip-actions">
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block page_js %}
+<script>
+    async function loadUsers() {
+        const response = await apiCall('/users/?is_employee=true');
+        if (response && response.ok) {
+            const users = await response.json();
+            const filterSelect = document.getElementById('filter-user');
+            const payslipSelect = document.getElementById('payslip-user');
+            
+            users.forEach(user => {
+                const option1 = document.createElement('option');
+                option1.value = user.id;
+                option1.textContent = `${user.first_name} ${user.last_name}`;
+                filterSelect.appendChild(option1);
+                
+                const option2 = document.createElement('option');
+                option2.value = user.id;
+                option2.textContent = `${user.first_name} ${user.last_name}`;
+                payslipSelect.appendChild(option2);
+            });
+        }
+    }
+    
+    async function loadPayslips() {
+        await settingsLoadPromise;
+        applyTranslations();
+        
+        const userId = document.getElementById('filter-user').value;
+        const status = document.getElementById('filter-status').value;
+        
+        let url = '/payslips/?limit=100';
+        if (userId) url += `&user_id=${userId}`;
+        if (status) url += `&status_filter=${status}`;
+        
+        const response = await apiCall(url);
+        if (response && response.ok) {
+            const payslips = await response.json();
+            const tbody = document.getElementById('payslips-table');
+            
+            if (payslips.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted">${t('payslips.no_payslips')}</td></tr>`;
+                return;
+            }
+            
+            tbody.innerHTML = payslips.map(payslip => {
+                const statusColors = {
+                    draft: 'secondary',
+                    pending: 'warning',
+                    approved: 'info',
+                    paid: 'success'
+                };
+                
+                return `
+                    <tr>
+                        <td><strong>${payslip.user_name}</strong></td>
+                        <td>${formatDate(payslip.period_start)} - ${formatDate(payslip.period_end)}</td>
+                        <td>${formatHours(payslip.total_hours)}</td>
+                        <td>${formatCurrency(payslip.total_amount)}</td>
+                        <td><span class="badge bg-${statusColors[payslip.status]}">${translateStatus(payslip.status)}</span></td>
+                        <td>${formatDate(payslip.created_at)}</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-primary me-1" onclick="viewPayslip(${payslip.id})">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                            ${payslip.status === 'draft' ? `
+                                <button class="btn btn-sm btn-outline-danger" onclick="deletePayslip(${payslip.id})">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            ` : ''}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    }
+    
+    async function viewPayslip(payslipId) {
+        const response = await apiCall(`/payslips/${payslipId}`);
+        if (response && response.ok) {
+            const payslip = await response.json();
+            
+            const itemsHtml = payslip.items.map(item => `
+                <tr>
+                    <td>${item.project_name}</td>
+                    <td>${formatHours(item.hours)}</td>
+                    <td>${formatCurrency(item.hourly_rate)}</td>
+                    <td>${formatCurrency(item.amount)}</td>
+                </tr>
+            `).join('');
+            
+            document.getElementById('payslip-print-area').innerHTML = `
+                <div class="print-header mb-4" style="display: none;">
+                    <h3>${t('payslips.details')}</h3>
+                </div>
+                
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <h6>${t('payslips.employee')}</h6>
+                        <p class="mb-0">${payslip.user_name}</p>
+                        <small class="text-muted">${t('profile.system_id')}: ${payslip.user_id}</small>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>${t('payslips.period')}</h6>
+                        <p class="mb-0">${formatDate(payslip.period_start)} - ${formatDate(payslip.period_end)}</p>
+                    </div>
+                </div>
+                
+                <h6>${t('payslips.breakdown')}</h6>
+                <table class="table table-sm">
+                    <thead>
+                        <tr>
+                            <th>${t('attendance.project')}</th>
+                            <th>${t('common.hours')}</th>
+                            <th>${t('common.rate')}</th>
+                            <th>${t('common.amount')}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${itemsHtml}
+                    </tbody>
+                    <tfoot>
+                        <tr class="table-light">
+                            <th>${t('common.total')}</th>
+                            <th>${formatHours(payslip.total_hours)}</th>
+                            <th></th>
+                            <th>${formatCurrency(payslip.total_amount)}</th>
+                        </tr>
+                    </tfoot>
+                </table>
+                
+                ${payslip.notes ? `<div class="mt-3"><h6>${t('common.notes')}</h6><p>${payslip.notes}</p></div>` : ''}
+                
+                ${payslip.status === 'approved' && payslip.user_bank_account ? `
+                    <div class="mt-4 p-3 border rounded bg-light">
+                        <h6><i class="bi bi-qr-code me-2"></i>${t('payslips.payment_qr')}</h6>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <p class="mb-1"><strong>${t('profile.bank_account')}:</strong> ${payslip.user_bank_account}</p>
+                                <p class="mb-1"><strong>${t('payslips.variable_symbol')}:</strong> ${payslip.user_id}</p>
+                                <p class="mb-1"><strong>${t('common.amount')}:</strong> ${formatCurrency(payslip.total_amount)}</p>
+                                <p class="mb-0"><strong>${t('payslips.message')}:</strong> ${t('payslips.salary')} ${formatDate(payslip.period_start)} - ${formatDate(payslip.period_end)}</p>
+                            </div>
+                            <div class="col-md-6 text-center">
+                                <div id="payment-qr-code"></div>
+                            </div>
+                        </div>
+                    </div>
+                ` : payslip.status === 'approved' && !payslip.user_bank_account ? `
+                    <div class="alert alert-warning mt-3">
+                        <i class="bi bi-exclamation-triangle me-2"></i>${t('payslips.no_bank_account')}
+                    </div>
+                ` : ''}
+                
+                <div class="mt-3">
+                    <small class="text-muted">${t('payslips.created_by')} ${payslip.created_by_name} ${t('common.date').toLowerCase()} ${formatDate(payslip.created_at)}</small>
+                </div>
+            `;
+            
+            // Generate QR code if applicable
+            if (payslip.status === 'approved' && payslip.user_bank_account) {
+                setTimeout(() => generatePaymentQR(payslip), 100);
+            }
+            
+            // Set up action buttons based on status and user role
+            const actions = document.getElementById('payslip-actions');
+            const userRoles = currentUser.roles.map(r => r.role);
+            const isAdminOrCoinmaster = userRoles.includes('admin') || userRoles.includes('coinmaster');
+            
+            let actionsHtml = `
+                <button type="button" class="btn btn-outline-primary" onclick="printPayslip()">
+                    <i class="bi bi-printer me-1"></i>${t('common.print')}
+                </button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">${t('common.close')}</button>
+            `;
+            
+            if (payslip.status === 'draft') {
+                actionsHtml += `
+                    <button class="btn btn-outline-primary" onclick="regeneratePayslip(${payslip.id})">
+                        <i class="bi bi-arrow-clockwise me-1"></i>${t('payslips.regenerate')}
+                    </button>
+                    <button class="btn btn-warning" onclick="updatePayslipStatus(${payslip.id}, 'pending')">
+                        ${t('payslips.submit_review')}
+                    </button>
+                `;
+            } else if (payslip.status === 'pending') {
+                actionsHtml += `
+                    <button class="btn btn-outline-secondary" onclick="updatePayslipStatus(${payslip.id}, 'draft')">
+                        ${t('payslips.revert_draft')}
+                    </button>
+                    <button class="btn btn-info" onclick="updatePayslipStatus(${payslip.id}, 'approved')">
+                        ${t('payslips.approve')}
+                    </button>
+                `;
+            } else if (payslip.status === 'approved' && isAdminOrCoinmaster) {
+                actionsHtml += `
+                    <button class="btn btn-outline-secondary" onclick="updatePayslipStatus(${payslip.id}, 'pending')">
+                        ${t('payslips.revert_pending')}
+                    </button>
+                    <button class="btn btn-success" onclick="updatePayslipStatus(${payslip.id}, 'paid')">
+                        <i class="bi bi-check-circle me-1"></i>${t('payslips.mark_paid')}
+                    </button>
+                `;
+            } else if (payslip.status === 'approved') {
+                // Non-coinmaster can only view approved payslips
+                actionsHtml += `<span class="text-muted">${t('payslips.waiting_payment')}</span>`;
+            } else if (payslip.status === 'paid' && isAdminOrCoinmaster) {
+                actionsHtml += `
+                    <button class="btn btn-outline-warning" onclick="updatePayslipStatus(${payslip.id}, 'approved')">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i>${t('payslips.revert_approved')}
+                    </button>
+                `;
+            }
+            
+            actions.innerHTML = actionsHtml;
+            
+            new bootstrap.Modal(document.getElementById('viewPayslipModal')).show();
+        }
+    }
+    
+    function generatePaymentQR(payslip) {
+        const qrContainer = document.getElementById('payment-qr-code');
+        if (!qrContainer || !payslip.user_bank_account) return;
+        
+        // Create SPAYD format (Short Payment Descriptor) for Czech banks
+        // Format: SPD*1.0*ACC:<IBAN>*AM:<amount>*CC:<currency>*X-VS:<variable symbol>*MSG:<message>
+        const iban = payslip.user_bank_account.replace(/\s/g, '');
+        const amount = payslip.total_amount.toFixed(2);
+        const currency = appSettings.currency || 'CZK';
+        const variableSymbol = payslip.user_id;
+        const message = `Vyplata ${payslip.period_start} - ${payslip.period_end}`;
+        
+        const spayd = `SPD*1.0*ACC:${iban}*AM:${amount}*CC:${currency}*X-VS:${variableSymbol}*MSG:${encodeURIComponent(message).substring(0, 60)}`;
+        
+        // Generate QR code using a simple API
+        const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(spayd)}`;
+        qrContainer.innerHTML = `<img src="${qrUrl}" alt="Payment QR Code" class="img-fluid" style="max-width: 150px;">`;
+    }
+    
+    function printPayslip() {
+        // Show the print header
+        const printHeader = document.querySelector('.print-header');
+        if (printHeader) {
+            printHeader.style.display = 'block';
+        }
+        
+        window.print();
+        
+        // Hide the print header after printing
+        setTimeout(() => {
+            if (printHeader) {
+                printHeader.style.display = 'none';
+            }
+        }, 100);
+    }
+    
+    document.getElementById('create-payslip-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const data = {
+            user_id: parseInt(document.getElementById('payslip-user').value),
+            period_start: document.getElementById('payslip-start').value,
+            period_end: document.getElementById('payslip-end').value,
+            notes: document.getElementById('payslip-notes').value || null
+        };
+        
+        const response = await apiCall('/payslips/', 'POST', data);
+        
+        if (response && response.ok) {
+            bootstrap.Modal.getInstance(document.getElementById('createPayslipModal')).hide();
+            showToast(t('payslips.created'), 'success');
+            loadPayslips();
+            document.getElementById('create-payslip-form').reset();
+            setDefaultDates();
+        } else if (response) {
+            const error = await response.json();
+            showToast(error.detail || t('errors.failed_save'), 'danger');
+        }
+    });
+    
+    async function updatePayslipStatus(payslipId, newStatus) {
+        const response = await apiCall(`/payslips/${payslipId}`, 'PUT', { status: newStatus });
+        
+        if (response && response.ok) {
+            bootstrap.Modal.getInstance(document.getElementById('viewPayslipModal')).hide();
+            showToast(t('payslips.updated'), 'success');
+            loadPayslips();
+        } else if (response) {
+            const error = await response.json();
+            showToast(error.detail || t('errors.failed_save'), 'danger');
+        }
+    }
+    
+    async function regeneratePayslip(payslipId) {
+        const response = await apiCall(`/payslips/${payslipId}/regenerate`, 'POST');
+        
+        if (response && response.ok) {
+            showToast(t('payslips.regenerated'), 'success');
+            viewPayslip(payslipId);
+            loadPayslips();
+        } else if (response) {
+            const error = await response.json();
+            showToast(error.detail || t('errors.failed_save'), 'danger');
+        }
+    }
+    
+    async function deletePayslip(payslipId) {
+        if (!confirm(t('payslips.delete_confirm'))) return;
+        
+        const response = await apiCall(`/payslips/${payslipId}`, 'DELETE');
+        
+        if (response && response.ok) {
+            showToast(t('payslips.deleted'), 'success');
+            loadPayslips();
+        } else if (response) {
+            const error = await response.json();
+            showToast(error.detail || t('errors.failed_delete'), 'danger');
+        }
+    }
+    
+    function clearFilters() {
+        document.getElementById('filter-form').reset();
+        loadPayslips();
+    }
+    
+    document.getElementById('filter-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        loadPayslips();
+    });
+    
+    function setDefaultDates() {
+        // Set default to last month
+        const today = new Date();
+        const lastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+        const lastMonthEnd = new Date(today.getFullYear(), today.getMonth(), 0);
+        document.getElementById('payslip-start').value = lastMonth.toISOString().split('T')[0];
+        document.getElementById('payslip-end').value = lastMonthEnd.toISOString().split('T')[0];
+    }
+    
+    setDefaultDates();
+    loadUsers().then(() => loadPayslips());
+</script>
+{% endblock %}

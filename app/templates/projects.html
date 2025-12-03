@@ -1,0 +1,365 @@
+{% extends "layout.html" %}
+
+{% block page_title %}<span data-i18n="nav.projects">Projects</span>{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-folder me-2"></i><span data-i18n="nav.projects">Projects</span></span>
+        <button class="btn btn-primary btn-sm admin-only d-none" data-bs-toggle="modal" data-bs-target="#projectModal" onclick="openCreateProject()">
+            <i class="bi bi-plus-circle me-1"></i><span data-i18n="projects.new">New Project</span>
+        </button>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th data-i18n="common.name">Name</th>
+                        <th data-i18n="common.description">Description</th>
+                        <th data-i18n="projects.max_hours">Max Hours</th>
+                        <th data-i18n="projects.max_budget">Max Budget</th>
+                        <th data-i18n="projects.end_date">End Date</th>
+                        <th data-i18n="common.status">Status</th>
+                        <th class="admin-only d-none" data-i18n="common.actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="projects-table">
+                    <tr><td colspan="7" class="text-center" data-i18n="common.loading">Loading...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Project Modal -->
+<div class="modal fade" id="projectModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="project-modal-title" data-i18n="projects.new">New Project</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="project-form">
+                <div class="modal-body">
+                    <input type="hidden" id="project-id">
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="projects.name">Project Name</label>
+                        <input type="text" class="form-control" id="project-name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="common.description">Description</label>
+                        <textarea class="form-control" id="project-description" rows="3"></textarea>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label"><span data-i18n="projects.max_hours">Max Hours</span> <small class="text-muted" data-i18n="projects.optional">(optional)</small></label>
+                                <input type="number" class="form-control" id="project-max-hours" step="0.5" min="0">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label"><span data-i18n="projects.max_budget">Max Budget</span> <small class="text-muted" data-i18n="projects.optional">(optional)</small></label>
+                                <input type="number" class="form-control" id="project-max-budget" step="0.01" min="0">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label"><span data-i18n="projects.end_date">End Date</span> <small class="text-muted" data-i18n="projects.optional">(optional)</small></label>
+                                <input type="date" class="form-control" id="project-end-date">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="common.cancel">Cancel</button>
+                    <button type="submit" class="btn btn-primary" data-i18n="projects.save">Save Project</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Assignment Modal -->
+<div class="modal fade" id="assignmentModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><span data-i18n="projects.manage_assignments">Manage Assignments</span> - <span id="assignment-project-name"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="assignment-project-id">
+                
+                <!-- Current Assignments -->
+                <h6 class="mb-3" data-i18n="projects.current_assignments">Current Assignments</h6>
+                <div id="current-assignments" class="mb-4">
+                    <p class="text-muted" data-i18n="common.loading">Loading...</p>
+                </div>
+                
+                <hr>
+                
+                <!-- Add New Assignment -->
+                <h6 class="mb-3" data-i18n="projects.add_employee">Add Employee</h6>
+                <form id="add-assignment-form">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <select class="form-select" id="assignment-user" required>
+                                <option value="" data-i18n="projects.select_employee">Select employee...</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <input type="number" class="form-control" id="assignment-rate" step="0.01" min="0" required>
+                        </div>
+                        <div class="col-md-2">
+                            <button type="submit" class="btn btn-primary w-100" data-i18n="common.add">Add</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Project Stats Modal -->
+<div class="modal fade" id="statsModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><span data-i18n="projects.statistics">Project Statistics</span> - <span id="stats-project-name"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="stats-content">
+                <p class="text-muted" data-i18n="common.loading">Loading...</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block page_js %}
+<script>
+    let isAdmin = false;
+    
+    async function loadProjects() {
+        await settingsLoadPromise;
+        applyTranslations();
+        
+        // Check if user is admin
+        if (currentUser) {
+            isAdmin = currentUser.roles.some(r => r.role === 'admin');
+            if (isAdmin) {
+                document.querySelectorAll('.admin-only').forEach(el => el.classList.remove('d-none'));
+            }
+        }
+        
+        const response = await apiCall('/projects/');
+        if (response && response.ok) {
+            const projects = await response.json();
+            const tbody = document.getElementById('projects-table');
+            
+            if (projects.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted">${t('projects.no_projects')}</td></tr>`;
+                return;
+            }
+            
+            tbody.innerHTML = projects.map(project => `
+                <tr>
+                    <td><strong>${project.name}</strong></td>
+                    <td>${project.description || '-'}</td>
+                    <td>${project.max_hours ? formatHours(project.max_hours) : '-'}</td>
+                    <td>${project.max_budget ? formatCurrency(project.max_budget) : '-'}</td>
+                    <td>${project.end_date ? formatDate(project.end_date) : '-'}</td>
+                    <td>${project.is_active ? `<span class="badge bg-success">${t('common.active')}</span>` : `<span class="badge bg-secondary">${t('common.inactive')}</span>`}</td>
+                    <td class="admin-only ${isAdmin ? '' : 'd-none'}">
+                        <button class="btn btn-sm btn-outline-primary me-1" onclick="viewStats(${project.id}, '${project.name}')">
+                            <i class="bi bi-graph-up"></i>
+                        </button>
+                        <button class="btn btn-sm btn-outline-secondary me-1" onclick="openEditProject(${project.id})">
+                            <i class="bi bi-pencil"></i>
+                        </button>
+                        <button class="btn btn-sm btn-outline-info me-1" onclick="manageAssignments(${project.id}, '${project.name}')">
+                            <i class="bi bi-people"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+    }
+    
+    function openCreateProject() {
+        document.getElementById('project-modal-title').textContent = t('projects.new');
+        document.getElementById('project-form').reset();
+        document.getElementById('project-id').value = '';
+    }
+    
+    async function openEditProject(projectId) {
+        const response = await apiCall(`/projects/${projectId}`);
+        if (response && response.ok) {
+            const project = await response.json();
+            document.getElementById('project-modal-title').textContent = t('projects.edit');
+            document.getElementById('project-id').value = project.id;
+            document.getElementById('project-name').value = project.name;
+            document.getElementById('project-description').value = project.description || '';
+            document.getElementById('project-max-hours').value = project.max_hours || '';
+            document.getElementById('project-max-budget').value = project.max_budget || '';
+            document.getElementById('project-end-date').value = project.end_date || '';
+            new bootstrap.Modal(document.getElementById('projectModal')).show();
+        }
+    }
+    
+    document.getElementById('project-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const projectId = document.getElementById('project-id').value;
+        const data = {
+            name: document.getElementById('project-name').value,
+            description: document.getElementById('project-description').value || null,
+            max_hours: parseFloat(document.getElementById('project-max-hours').value) || null,
+            max_budget: parseFloat(document.getElementById('project-max-budget').value) || null,
+            end_date: document.getElementById('project-end-date').value || null
+        };
+        
+        const url = projectId ? `/projects/${projectId}` : '/projects/';
+        const method = projectId ? 'PUT' : 'POST';
+        
+        const response = await apiCall(url, method, data);
+        
+        if (response && response.ok) {
+            bootstrap.Modal.getInstance(document.getElementById('projectModal')).hide();
+            showToast(projectId ? t('projects.updated') : t('projects.created'), 'success');
+            loadProjects();
+        } else if (response) {
+            const error = await response.json();
+            showToast(error.detail || t('errors.failed_save'), 'danger');
+        }
+    });
+    
+    async function manageAssignments(projectId, projectName) {
+        document.getElementById('assignment-project-id').value = projectId;
+        document.getElementById('assignment-project-name').textContent = projectName;
+        
+        // Load current assignments
+        const assignmentsDiv = document.getElementById('current-assignments');
+        const response = await apiCall(`/projects/${projectId}/assignments`);
+        
+        if (response && response.ok) {
+            const assignments = await response.json();
+            if (assignments.length === 0) {
+                assignmentsDiv.innerHTML = `<p class="text-muted">${t('projects.no_employees')}</p>`;
+            } else {
+                assignmentsDiv.innerHTML = assignments.map(a => `
+                    <div class="d-flex justify-content-between align-items-center mb-2 p-2 bg-light rounded">
+                        <span>${a.user_name}</span>
+                        <div>
+                            <span class="badge bg-primary me-2">${formatCurrency(a.hourly_rate)}${t('dashboard.per_hour')}</span>
+                            <button class="btn btn-sm btn-outline-danger" onclick="removeAssignment(${a.id})">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+        
+        // Load available users
+        const usersResponse = await apiCall('/users/?is_employee=true');
+        const userSelect = document.getElementById('assignment-user');
+        userSelect.innerHTML = `<option value="">${t('projects.select_employee')}</option>`;
+        
+        if (usersResponse && usersResponse.ok) {
+            const users = await usersResponse.json();
+            users.forEach(user => {
+                const option = document.createElement('option');
+                option.value = user.id;
+                option.textContent = `${user.first_name} ${user.last_name}`;
+                userSelect.appendChild(option);
+            });
+        }
+        
+        new bootstrap.Modal(document.getElementById('assignmentModal')).show();
+    }
+    
+    document.getElementById('add-assignment-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const projectId = document.getElementById('assignment-project-id').value;
+        const data = {
+            user_id: parseInt(document.getElementById('assignment-user').value),
+            project_id: parseInt(projectId),
+            hourly_rate: parseFloat(document.getElementById('assignment-rate').value)
+        };
+        
+        const response = await apiCall(`/projects/${projectId}/assignments`, 'POST', data);
+        
+        if (response && response.ok) {
+            showToast(t('projects.employee_assigned'), 'success');
+            manageAssignments(projectId, document.getElementById('assignment-project-name').textContent);
+            document.getElementById('add-assignment-form').reset();
+        } else if (response) {
+            const error = await response.json();
+            showToast(error.detail || t('errors.failed_save'), 'danger');
+        }
+    });
+    
+    async function removeAssignment(assignmentId) {
+        if (!confirm(t('projects.remove_assignment'))) return;
+        
+        const response = await apiCall(`/projects/assignments/${assignmentId}`, 'DELETE');
+        
+        if (response && response.ok) {
+            showToast(t('projects.assignment_removed'), 'success');
+            const projectId = document.getElementById('assignment-project-id').value;
+            manageAssignments(projectId, document.getElementById('assignment-project-name').textContent);
+        }
+    }
+    
+    async function viewStats(projectId, projectName) {
+        document.getElementById('stats-project-name').textContent = projectName;
+        
+        const response = await apiCall(`/projects/${projectId}/stats`);
+        
+        if (response && response.ok) {
+            const stats = await response.json();
+            document.getElementById('stats-content').innerHTML = `
+                <div class="row">
+                    <div class="col-6 mb-3">
+                        <div class="p-3 bg-light rounded">
+                            <h5 class="mb-1">${formatHours(stats.total_hours_logged)}</h5>
+                            <small class="text-muted">${t('projects.hours_logged')}</small>
+                        </div>
+                    </div>
+                    <div class="col-6 mb-3">
+                        <div class="p-3 bg-light rounded">
+                            <h5 class="mb-1">${formatCurrency(stats.total_amount_spent)}</h5>
+                            <small class="text-muted">${t('projects.amount_spent')}</small>
+                        </div>
+                    </div>
+                    ${stats.hours_remaining !== null ? `
+                    <div class="col-6 mb-3">
+                        <div class="p-3 bg-light rounded">
+                            <h5 class="mb-1">${formatHours(stats.hours_remaining)}</h5>
+                            <small class="text-muted">${t('projects.hours_remaining')}</small>
+                        </div>
+                    </div>
+                    ` : ''}
+                    ${stats.budget_remaining !== null ? `
+                    <div class="col-6 mb-3">
+                        <div class="p-3 bg-light rounded">
+                            <h5 class="mb-1">${formatCurrency(stats.budget_remaining)}</h5>
+                            <small class="text-muted">${t('projects.budget_remaining')}</small>
+                        </div>
+                    </div>
+                    ` : ''}
+                </div>
+            `;
+        }
+        
+        new bootstrap.Modal(document.getElementById('statsModal')).show();
+    }
+    
+    // Wait for currentUser to be loaded
+    setTimeout(loadProjects, 500);
+</script>
+{% endblock %}

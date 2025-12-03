@@ -1,0 +1,237 @@
+{% extends "layout.html" %}
+
+{% block page_title %}<span data-i18n="nav.my_payslips">My Payslips</span>{% endblock %}
+
+{% block extra_css %}
+<style>
+    @media print {
+        body * {
+            visibility: hidden;
+        }
+        #payslip-print-area, #payslip-print-area * {
+            visibility: visible;
+        }
+        #payslip-print-area {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            padding: 20px;
+        }
+        .no-print {
+            display: none !important;
+        }
+        .modal-header, .modal-footer {
+            display: none !important;
+        }
+        .modal {
+            position: absolute;
+            left: 0;
+            top: 0;
+            margin: 0;
+            padding: 0;
+            overflow: visible !important;
+        }
+        .modal-dialog {
+            max-width: 100%;
+            margin: 0;
+        }
+        .modal-content {
+            border: none;
+            box-shadow: none;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- My Payslips -->
+<div class="card">
+    <div class="card-header">
+        <i class="bi bi-receipt me-2"></i><span data-i18n="nav.my_payslips">My Payslips</span>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th data-i18n="payslips.period">Period</th>
+                        <th data-i18n="payslips.total_hours">Total Hours</th>
+                        <th data-i18n="payslips.total_amount">Total Amount</th>
+                        <th data-i18n="common.status">Status</th>
+                        <th data-i18n="common.created">Created</th>
+                        <th data-i18n="common.actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="payslips-table">
+                    <tr><td colspan="6" class="text-center" data-i18n="common.loading">Loading...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- View Payslip Modal -->
+<div class="modal fade" id="viewPayslipModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" data-i18n="payslips.details">Payslip Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="payslip-details">
+                <div id="payslip-print-area">
+                    <p class="text-muted" data-i18n="common.loading">Loading...</p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-primary" onclick="printPayslip()">
+                    <i class="bi bi-printer me-1"></i><span data-i18n="common.print">Print</span>
+                </button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="common.close">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block page_js %}
+<script>
+    async function loadMyPayslips() {
+        await settingsLoadPromise;
+        applyTranslations();
+        
+        const response = await apiCall('/payslips/my');
+        if (response && response.ok) {
+            const payslips = await response.json();
+            const tbody = document.getElementById('payslips-table');
+            
+            if (payslips.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted">${t('payslips.no_payslips')}</td></tr>`;
+                return;
+            }
+            
+            tbody.innerHTML = payslips.map(payslip => {
+                const statusColors = {
+                    draft: 'secondary',
+                    pending: 'warning',
+                    approved: 'info',
+                    paid: 'success'
+                };
+                
+                return `
+                    <tr>
+                        <td>${formatDate(payslip.period_start)} - ${formatDate(payslip.period_end)}</td>
+                        <td>${formatHours(payslip.total_hours)}</td>
+                        <td>${formatCurrency(payslip.total_amount)}</td>
+                        <td><span class="badge bg-${statusColors[payslip.status]}">${translateStatus(payslip.status)}</span></td>
+                        <td>${formatDate(payslip.created_at)}</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-primary" onclick="viewPayslip(${payslip.id})">
+                                <i class="bi bi-eye me-1"></i><span data-i18n="common.view">View</span>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    }
+    
+    let currentPayslip = null;
+    
+    async function viewPayslip(payslipId) {
+        const response = await apiCall(`/payslips/${payslipId}`);
+        if (response && response.ok) {
+            const payslip = await response.json();
+            currentPayslip = payslip;
+            
+            const itemsHtml = payslip.items.map(item => `
+                <tr>
+                    <td>${item.project_name}</td>
+                    <td>${formatHours(item.hours)}</td>
+                    <td>${formatCurrency(item.hourly_rate)}</td>
+                    <td>${formatCurrency(item.amount)}</td>
+                </tr>
+            `).join('');
+            
+            document.getElementById('payslip-print-area').innerHTML = `
+                <div class="print-header mb-4" style="display: none;">
+                    <h3>${t('payslips.details')}</h3>
+                    <p class="text-muted">${payslip.user_name}</p>
+                </div>
+                
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <h6>${t('payslips.period')}</h6>
+                        <p class="mb-0">${formatDate(payslip.period_start)} - ${formatDate(payslip.period_end)}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>${t('common.status')}</h6>
+                        <p class="mb-0"><span class="badge bg-${getStatusColor(payslip.status)}">${translateStatus(payslip.status)}</span></p>
+                    </div>
+                </div>
+                
+                <h6>${t('payslips.breakdown')}</h6>
+                <table class="table table-sm">
+                    <thead>
+                        <tr>
+                            <th>${t('attendance.project')}</th>
+                            <th>${t('common.hours')}</th>
+                            <th>${t('common.rate')}</th>
+                            <th>${t('common.amount')}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${itemsHtml}
+                    </tbody>
+                    <tfoot>
+                        <tr class="table-light">
+                            <th>${t('common.total')}</th>
+                            <th>${formatHours(payslip.total_hours)}</th>
+                            <th></th>
+                            <th>${formatCurrency(payslip.total_amount)}</th>
+                        </tr>
+                    </tfoot>
+                </table>
+                
+                ${payslip.notes ? `<div class="mt-3"><h6>${t('common.notes')}</h6><p>${payslip.notes}</p></div>` : ''}
+                
+                <div class="mt-3">
+                    <small class="text-muted">${t('common.created')}: ${formatDate(payslip.created_at)}</small>
+                </div>
+            `;
+            
+            new bootstrap.Modal(document.getElementById('viewPayslipModal')).show();
+        }
+    }
+    
+    function printPayslip() {
+        // Show the print header
+        const printHeader = document.querySelector('.print-header');
+        if (printHeader) {
+            printHeader.style.display = 'block';
+        }
+        
+        window.print();
+        
+        // Hide the print header after printing
+        setTimeout(() => {
+            if (printHeader) {
+                printHeader.style.display = 'none';
+            }
+        }, 100);
+    }
+    
+    function getStatusColor(status) {
+        const colors = {
+            draft: 'secondary',
+            pending: 'warning',
+            approved: 'info',
+            paid: 'success'
+        };
+        return colors[status] || 'secondary';
+    }
+    
+    loadMyPayslips();
+</script>
+{% endblock %}

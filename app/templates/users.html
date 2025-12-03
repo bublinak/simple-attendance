@@ -1,0 +1,264 @@
+{% extends "layout.html" %}
+
+{% block page_title %}<span data-i18n="nav.users">Users</span>{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-people me-2"></i><span data-i18n="nav.users">Users</span></span>
+        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#userModal" onclick="openCreateUser()">
+            <i class="bi bi-plus-circle me-1"></i><span data-i18n="users.new">New User</span>
+        </button>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th data-i18n="common.name">Name</th>
+                        <th data-i18n="common.username">Username</th>
+                        <th data-i18n="common.email">Email</th>
+                        <th data-i18n="common.roles">Roles</th>
+                        <th data-i18n="common.status">Status</th>
+                        <th data-i18n="common.actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="users-table">
+                    <tr><td colspan="6" class="text-center" data-i18n="common.loading">Loading...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- User Modal -->
+<div class="modal fade" id="userModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="user-modal-title" data-i18n="users.new">New User</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="user-form">
+                <div class="modal-body">
+                    <input type="hidden" id="user-id">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label" data-i18n="auth.first_name">First Name</label>
+                                <input type="text" class="form-control" id="user-first-name" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label" data-i18n="auth.last_name">Last Name</label>
+                                <input type="text" class="form-control" id="user-last-name" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="common.username">Username</label>
+                        <input type="text" class="form-control" id="user-username" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="common.email">Email</label>
+                        <input type="email" class="form-control" id="user-email" required>
+                    </div>
+                    <div class="mb-3 new-user-only">
+                        <label class="form-label" data-i18n="common.password">Password</label>
+                        <input type="password" class="form-control" id="user-password" minlength="6">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" data-i18n="common.roles">Roles</label>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="role-admin" value="admin">
+                            <label class="form-check-label" for="role-admin" data-i18n="role.admin">Admin</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="role-employee" value="employee" checked>
+                            <label class="form-check-label" for="role-employee" data-i18n="role.employee">Employee</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="role-accountant" value="accountant">
+                            <label class="form-check-label" for="role-accountant" data-i18n="role.accountant">Accountant</label>
+                        </div>
+                    </div>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" id="user-is-employee" checked>
+                        <label class="form-check-label" for="user-is-employee" data-i18n="users.is_employee">Can log attendance (is employee)</label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" data-i18n="common.cancel">Cancel</button>
+                    <button type="submit" class="btn btn-primary" data-i18n="users.save">Save User</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block page_js %}
+<script>
+    async function loadUsers() {
+        await settingsLoadPromise;
+        applyTranslations();
+        
+        const response = await apiCall('/users/');
+        if (response && response.ok) {
+            const users = await response.json();
+            const tbody = document.getElementById('users-table');
+            
+            if (users.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted">${t('users.no_users')}</td></tr>`;
+                return;
+            }
+            
+            tbody.innerHTML = users.map(user => {
+                const roles = user.roles.map(r => {
+                    const colors = { admin: 'danger', employee: 'primary', accountant: 'warning' };
+                    return `<span class="badge bg-${colors[r.role] || 'secondary'} me-1">${translateRole(r.role)}</span>`;
+                }).join('');
+                
+                return `
+                    <tr>
+                        <td><strong>${user.first_name} ${user.last_name}</strong></td>
+                        <td>${user.username}</td>
+                        <td>${user.email}</td>
+                        <td>${roles}</td>
+                        <td>${user.is_active ? `<span class="badge bg-success">${t('common.active')}</span>` : `<span class="badge bg-secondary">${t('common.inactive')}</span>`}</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-secondary me-1" onclick="openEditUser(${user.id})">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger" onclick="deleteUser(${user.id})" ${user.id === currentUser?.id ? 'disabled' : ''}>
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    }
+    
+    function openCreateUser() {
+        document.getElementById('user-modal-title').textContent = t('users.new');
+        document.getElementById('user-form').reset();
+        document.getElementById('user-id').value = '';
+        document.getElementById('user-password').required = true;
+        document.querySelectorAll('.new-user-only').forEach(el => el.classList.remove('d-none'));
+        document.getElementById('role-employee').checked = true;
+    }
+    
+    async function openEditUser(userId) {
+        const response = await apiCall(`/users/${userId}`);
+        if (response && response.ok) {
+            const user = await response.json();
+            document.getElementById('user-modal-title').textContent = t('users.edit');
+            document.getElementById('user-id').value = user.id;
+            document.getElementById('user-first-name').value = user.first_name;
+            document.getElementById('user-last-name').value = user.last_name;
+            document.getElementById('user-username').value = user.username;
+            document.getElementById('user-email').value = user.email;
+            document.getElementById('user-is-employee').checked = user.is_employee;
+            document.getElementById('user-password').required = false;
+            document.querySelectorAll('.new-user-only').forEach(el => el.classList.add('d-none'));
+            
+            // Set roles
+            const userRoles = user.roles.map(r => r.role);
+            document.getElementById('role-admin').checked = userRoles.includes('admin');
+            document.getElementById('role-employee').checked = userRoles.includes('employee');
+            document.getElementById('role-accountant').checked = userRoles.includes('accountant');
+            
+            new bootstrap.Modal(document.getElementById('userModal')).show();
+        }
+    }
+    
+    document.getElementById('user-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const userId = document.getElementById('user-id').value;
+        const roles = [];
+        if (document.getElementById('role-admin').checked) roles.push('admin');
+        if (document.getElementById('role-employee').checked) roles.push('employee');
+        if (document.getElementById('role-accountant').checked) roles.push('accountant');
+        
+        if (userId) {
+            // Update existing user
+            const data = {
+                first_name: document.getElementById('user-first-name').value,
+                last_name: document.getElementById('user-last-name').value,
+                email: document.getElementById('user-email').value,
+                is_employee: document.getElementById('user-is-employee').checked
+            };
+            
+            const response = await apiCall(`/users/${userId}`, 'PUT', data);
+            
+            if (response && response.ok) {
+                // Update roles separately
+                const currentUserData = await (await apiCall(`/users/${userId}`)).json();
+                const currentRoles = currentUserData.roles.map(r => r.role);
+                
+                // Add new roles
+                for (const role of roles) {
+                    if (!currentRoles.includes(role)) {
+                        await apiCall(`/users/${userId}/roles`, 'POST', { role: role });
+                    }
+                }
+                
+                // Remove old roles
+                for (const role of currentRoles) {
+                    if (!roles.includes(role)) {
+                        await apiCall(`/users/${userId}/roles/${role}`, 'DELETE');
+                    }
+                }
+                
+                bootstrap.Modal.getInstance(document.getElementById('userModal')).hide();
+                showToast(t('users.updated'), 'success');
+                loadUsers();
+            } else if (response) {
+                const error = await response.json();
+                showToast(error.detail || t('errors.failed_save'), 'danger');
+            }
+        } else {
+            // Create new user
+            const data = {
+                first_name: document.getElementById('user-first-name').value,
+                last_name: document.getElementById('user-last-name').value,
+                username: document.getElementById('user-username').value,
+                email: document.getElementById('user-email').value,
+                password: document.getElementById('user-password').value,
+                is_employee: document.getElementById('user-is-employee').checked,
+                roles: roles
+            };
+            
+            const response = await apiCall('/users/', 'POST', data);
+            
+            if (response && response.ok) {
+                bootstrap.Modal.getInstance(document.getElementById('userModal')).hide();
+                showToast(t('users.created'), 'success');
+                loadUsers();
+            } else if (response) {
+                const error = await response.json();
+                showToast(error.detail || t('errors.failed_save'), 'danger');
+            }
+        }
+    });
+    
+    async function deleteUser(userId) {
+        if (!confirm(t('users.delete_confirm'))) return;
+        
+        const response = await apiCall(`/users/${userId}`, 'DELETE');
+        
+        if (response && response.ok) {
+            showToast(t('users.deleted'), 'success');
+            loadUsers();
+        } else if (response) {
+            const error = await response.json();
+            showToast(error.detail || t('errors.failed_delete'), 'danger');
+        }
+    }
+    
+    setTimeout(loadUsers, 500);
+</script>
+{% endblock %}
