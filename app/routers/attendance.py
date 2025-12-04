@@ -106,6 +106,17 @@ async def get_clock_status(
     """Get current clock status for the user"""
     today = date.today()
     
+    # Check if user can clock for today
+    can_clock = True
+    lock_reason = None
+    
+    if is_period_locked(db, today):
+        can_clock = False
+        lock_reason = "Period is locked"
+    elif is_month_locked_for_user(db, current_user.id, today):
+        can_clock = False
+        lock_reason = "Month is submitted or approved"
+    
     # Find active clock-in (no clock-out yet)
     active_record = db.query(AttendanceRecord).options(
         joinedload(AttendanceRecord.project)
@@ -128,6 +139,8 @@ async def get_clock_status(
     
     return ClockStatusResponse(
         is_clocked_in=active_record is not None,
+        can_clock=can_clock,
+        lock_reason=lock_reason,
         active_record=record_to_details(active_record, current_user.full_name) if active_record else None,
         today_records=[record_to_details(r, current_user.full_name) for r in today_records]
     )
@@ -171,11 +184,18 @@ async def clock_in(
     now = datetime.utcnow()
     today = now.date()
     
-    # Check if the period is locked
+    # Check if the period is locked (legacy)
     if is_period_locked(db, today):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cannot clock in during a locked period"
+        )
+    
+    # Check if month is submitted or approved
+    if is_month_locked_for_user(db, current_user.id, today):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot clock in - month is submitted or approved"
         )
     
     # Get project for response
@@ -224,6 +244,22 @@ async def clock_out(
         )
     
     now = datetime.utcnow()
+    today = now.date()
+    
+    # Check if the period is locked (legacy)
+    if is_period_locked(db, today):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot clock out during a locked period"
+        )
+    
+    # Check if month is submitted or approved
+    if is_month_locked_for_user(db, current_user.id, today):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot clock out - month is submitted or approved"
+        )
+    
     record.clock_out = now
     
     # Calculate hours worked

@@ -26,7 +26,8 @@ class User(Base):
     is_employee = Column(Boolean, default=True)  # Admins/Accountants can also be employees
     default_project_id = Column(Integer, nullable=True)  # Default project for quick clock in
     language = Column(String(10), default="cs")  # User's preferred language (cs, en)
-    bank_account = Column(String(50), nullable=True)  # Bank account number (IBAN format)
+    bank_account = Column(String(50), nullable=True)  # Bank account display format (e.g., 123456789/0800)
+    bank_account_iban = Column(String(50), nullable=True)  # Bank account IBAN format for payments
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     

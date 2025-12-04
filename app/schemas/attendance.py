@@ -55,6 +55,8 @@ class ClockOutRequest(BaseModel):
 
 class ClockStatusResponse(BaseModel):
     is_clocked_in: bool
+    can_clock: bool = True  # Whether user can clock in/out for today
+    lock_reason: Optional[str] = None  # Reason why clocking is disabled
     active_record: Optional[AttendanceRecordWithDetails] = None
     today_records: List[AttendanceRecordWithDetails] = []
 

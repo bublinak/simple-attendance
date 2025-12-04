@@ -288,8 +288,24 @@ async def set_bank_account(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user)
 ):
-    """Set the current user's bank account number"""
-    current_user.bank_account = bank_account
+    """Set the current user's bank account number.
+    
+    Accepts either:
+    - Czech bank account format: 123456789/0800 or 12-123456789/0800
+    - IBAN format: CZ6508000000192000145399
+    
+    The system will automatically convert Czech bank accounts to IBAN for payment QR codes.
+    """
+    from app.utils.bank import normalize_bank_account
+    
+    if bank_account:
+        display_format, iban = normalize_bank_account(bank_account)
+        current_user.bank_account = display_format
+        current_user.bank_account_iban = iban
+    else:
+        current_user.bank_account = None
+        current_user.bank_account_iban = None
+    
     db.commit()
     db.refresh(current_user)
     return current_user

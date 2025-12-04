@@ -54,6 +54,7 @@ class UserUpdate(BaseModel):
     default_project_id: Optional[int] = None
     language: Optional[str] = None
     bank_account: Optional[str] = None
+    bank_account_iban: Optional[str] = None
 
 
 class UserPasswordUpdate(BaseModel):
@@ -67,6 +68,7 @@ class User(UserBase):
     default_project_id: Optional[int] = None
     language: Optional[str] = "cs"
     bank_account: Optional[str] = None
+    bank_account_iban: Optional[str] = None
     created_at: datetime
     updated_at: datetime
     roles: List[UserRoleAssignment] = []

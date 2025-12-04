@@ -83,7 +83,8 @@ async def list_payslips(
             items=items_with_details,
             user_name=user.full_name if user else "Unknown",
             created_by_name=created_by.full_name if created_by else "Unknown",
-            user_bank_account=user.bank_account if user else None
+            user_bank_account=user.bank_account if user else None,
+            user_bank_account_iban=user.bank_account_iban if user else None
         ))
     
     return result
@@ -133,7 +134,8 @@ async def get_my_payslips(
             items=items_with_details,
             user_name=current_user.full_name,
             created_by_name=created_by.full_name if created_by else "Unknown",
-            user_bank_account=current_user.bank_account
+            user_bank_account=current_user.bank_account,
+            user_bank_account_iban=current_user.bank_account_iban
         ))
     
     return result
@@ -192,7 +194,8 @@ async def get_payslip(
         items=items_with_details,
         user_name=user.full_name if user else "Unknown",
         created_by_name=created_by.full_name if created_by else "Unknown",
-        user_bank_account=user.bank_account if user else None
+        user_bank_account=user.bank_account if user else None,
+        user_bank_account_iban=user.bank_account_iban if user else None
     )
 
 

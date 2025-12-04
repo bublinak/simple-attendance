@@ -61,4 +61,5 @@ class PayslipWithDetails(Payslip):
     user_name: str
     created_by_name: str
     user_bank_account: Optional[str] = None
+    user_bank_account_iban: Optional[str] = None  # IBAN format for payment QR codes
     items: List[PayslipItemWithDetails] = []

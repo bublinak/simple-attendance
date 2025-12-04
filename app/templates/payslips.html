@@ -303,12 +303,13 @@
                 
                 ${payslip.notes ? `<div class="mt-3"><h6>${t('common.notes')}</h6><p>${payslip.notes}</p></div>` : ''}
                 
-                ${payslip.status === 'approved' && payslip.user_bank_account ? `
+                ${payslip.status === 'approved' && payslip.user_bank_account_iban ? `
                     <div class="mt-4 p-3 border rounded bg-light">
                         <h6><i class="bi bi-qr-code me-2"></i>${t('payslips.payment_qr')}</h6>
                         <div class="row">
                             <div class="col-md-6">
                                 <p class="mb-1"><strong>${t('profile.bank_account')}:</strong> ${payslip.user_bank_account}</p>
+                                <p class="mb-1"><strong>IBAN:</strong> ${formatIban(payslip.user_bank_account_iban)}</p>
                                 <p class="mb-1"><strong>${t('payslips.variable_symbol')}:</strong> ${payslip.user_id}</p>
                                 <p class="mb-1"><strong>${t('common.amount')}:</strong> ${formatCurrency(payslip.total_amount)}</p>
                                 <p class="mb-0"><strong>${t('payslips.message')}:</strong> ${t('payslips.salary')} ${formatDate(payslip.period_start)} - ${formatDate(payslip.period_end)}</p>
@@ -318,9 +319,9 @@
                             </div>
                         </div>
                     </div>
-                ` : payslip.status === 'approved' && !payslip.user_bank_account ? `
+                ` : payslip.status === 'approved' && !payslip.user_bank_account_iban ? `
                     <div class="alert alert-warning mt-3">
-                        <i class="bi bi-exclamation-triangle me-2"></i>${t('payslips.no_bank_account')}
+                        <i class="bi bi-exclamation-triangle me-2"></i>${payslip.user_bank_account ? t('payslips.no_iban', 'Cannot generate payment QR - bank account is not in IBAN format') : t('payslips.no_bank_account')}
                     </div>
                 ` : ''}
                 
@@ -330,7 +331,7 @@
             `;
             
             // Generate QR code if applicable
-            if (payslip.status === 'approved' && payslip.user_bank_account) {
+            if (payslip.status === 'approved' && payslip.user_bank_account_iban) {
                 setTimeout(() => generatePaymentQR(payslip), 100);
             }
             
@@ -390,13 +391,18 @@
         }
     }
     
+    function formatIban(iban) {
+        if (!iban) return '';
+        return iban.replace(/(.{4})/g, '$1 ').trim();
+    }
+    
     function generatePaymentQR(payslip) {
         const qrContainer = document.getElementById('payment-qr-code');
-        if (!qrContainer || !payslip.user_bank_account) return;
+        if (!qrContainer || !payslip.user_bank_account_iban) return;
         
         // Create SPAYD format (Short Payment Descriptor) for Czech banks
         // Format: SPD*1.0*ACC:<IBAN>*AM:<amount>*CC:<currency>*X-VS:<variable symbol>*MSG:<message>
-        const iban = payslip.user_bank_account.replace(/\s/g, '');
+        const iban = payslip.user_bank_account_iban.replace(/\s/g, '');
         const amount = payslip.total_amount.toFixed(2);
         const currency = appSettings.currency || 'CZK';
         const variableSymbol = payslip.user_id;

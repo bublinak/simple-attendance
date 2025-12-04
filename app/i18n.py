@@ -241,6 +241,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "payslips.message": {"en": "Message", "cs": "Zpráva"},
     "payslips.salary": {"en": "Salary", "cs": "Výplata"},
     "payslips.no_bank_account": {"en": "Employee has no bank account set", "cs": "Zaměstnanec nemá nastavený bankovní účet"},
+    "payslips.no_iban": {"en": "Cannot generate payment QR - bank account is not in IBAN format", "cs": "Nelze vygenerovat platební QR - bankovní účet není ve formátu IBAN"},
     "payslips.waiting_payment": {"en": "Waiting for Coinmaster to process payment", "cs": "Čeká na zpracování platby pokladníkem"},
     "payslips.revert_draft": {"en": "Revert to Draft", "cs": "Vrátit do konceptu"},
     "payslips.revert_pending": {"en": "Revert to Pending", "cs": "Vrátit k čekání"},
@@ -330,7 +331,10 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "profile.system_id_hint": {"en": "Use this as variable symbol for payments", "cs": "Použijte jako variabilní symbol pro platby"},
     "profile.bank_account": {"en": "Bank Account", "cs": "Bankovní účet"},
     "profile.bank_account_number": {"en": "Bank Account Number", "cs": "Číslo bankovního účtu"},
-    "profile.bank_account_hint": {"en": "Enter your IBAN for receiving payments", "cs": "Zadejte IBAN pro příjem plateb"},
+    "profile.bank_account_hint": {"en": "Enter your bank account (e.g., 123456789/0800) or IBAN", "cs": "Zadejte číslo účtu (např. 123456789/0800) nebo IBAN"},
+    "profile.iban_for_payments": {"en": "IBAN for payments", "cs": "IBAN pro platby"},
+    "profile.iban_hint": {"en": "This IBAN will be used for payment QR codes", "cs": "Tento IBAN bude použit pro platební QR kódy"},
+    "profile.bank_account_saved_no_iban": {"en": "Bank account saved, but could not generate IBAN. QR codes will not be available.", "cs": "Bankovní účet uložen, ale nepodařilo se vygenerovat IBAN. QR kódy nebudou k dispozici."},
     "profile.copied_to_clipboard": {"en": "Copied to clipboard!", "cs": "Zkopírováno do schránky!"},
     
     # Roles

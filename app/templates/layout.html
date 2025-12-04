@@ -274,8 +274,12 @@
     function updateClockUI() {
         const clockInBtn = document.getElementById('clock-in-btn');
         const clockActiveStatus = document.getElementById('clock-active-status');
+        const clockWidget = document.getElementById('clock-widget');
         
         if (!clockInBtn || !clockActiveStatus) return;
+        
+        // Check if clocking is allowed (month not submitted/approved)
+        const canClock = clockStatus ? clockStatus.can_clock : true;
         
         if (clockStatus && clockStatus.is_clocked_in && clockStatus.active_record) {
             clockInBtn.style.display = 'none';
@@ -287,10 +291,31 @@
                 clockInTime += 'Z';
             }
             startClockTimer(new Date(clockInTime));
+            
+            // Disable clock out button if month is locked
+            const clockOutBtn = clockActiveStatus.querySelector('button');
+            if (clockOutBtn) {
+                clockOutBtn.disabled = !canClock;
+                if (!canClock) {
+                    clockOutBtn.title = clockStatus.lock_reason || t('clock.month_locked', 'Month is locked');
+                }
+            }
         } else {
             clockInBtn.style.display = 'inline-block';
             clockActiveStatus.style.display = 'none';
             stopClockTimer();
+            
+            // Disable clock in button if month is locked
+            clockInBtn.disabled = !canClock;
+            if (!canClock) {
+                clockInBtn.title = clockStatus?.lock_reason || t('clock.month_locked', 'Month is locked');
+                clockInBtn.classList.remove('btn-success');
+                clockInBtn.classList.add('btn-secondary');
+            } else {
+                clockInBtn.title = '';
+                clockInBtn.classList.remove('btn-secondary');
+                clockInBtn.classList.add('btn-success');
+            }
         }
     }
     
